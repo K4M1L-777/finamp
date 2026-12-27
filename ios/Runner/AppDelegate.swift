@@ -3,6 +3,7 @@ import UIKit
 import Flutter
 import Intents
 import AVFoundation
+import MediaPlayer
 
 // Shared engine for CarPlay - the flutter_carplay plugin requires this
 let flutterEngine = FlutterEngine(name: "SharedEngine", project: nil, allowHeadlessExecution: true)
@@ -19,6 +20,9 @@ let flutterEngine = FlutterEngine(name: "SharedEngine", project: nil, allowHeadl
 
         // Set up method channel for Siri media intent handling
         setupSiriIntentChannel()
+
+        // Animated artwork on the lock screen
+        setupLockScreenArtworkChannel()
 
         // Exclude the documents and support folders from iCloud backup since we keep songs there.
         if let documentsDir = try? FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true) {
@@ -217,3 +221,114 @@ extension AppDelegate {
         return true
     }
 }
+
+// MARK: - Animated lock screen artwork (iOS 26+)
+
+private var lockScreenArtworkChannel: FlutterMethodChannel?
+
+extension AppDelegate {
+    func setupLockScreenArtworkChannel() {
+        let channel = FlutterMethodChannel(
+            name: "com.unicornsonlsd.finamp/lock_screen_artwork",
+            binaryMessenger: flutterEngine.binaryMessenger
+        )
+        channel.setMethodCallHandler { call, result in
+            // The animated artwork API only exists in the iOS 26 SDK (Swift 6.2).
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                switch call.method {
+                case "setAnimatedArtwork":
+                    let arguments = call.arguments as? [String: Any]
+                    AnimatedLockScreenArtwork.shared.set(
+                        albumTitle: arguments?["albumTitle"] as? String,
+                        square: arguments?["square"] as? String,
+                        tall: arguments?["tall"] as? String
+                    )
+                case "clearAnimatedArtwork":
+                    AnimatedLockScreenArtwork.shared.set(albumTitle: nil, square: nil, tall: nil)
+                default:
+                    result(FlutterMethodNotImplemented)
+                    return
+                }
+            }
+            #endif
+            result(nil)
+        }
+        lockScreenArtworkChannel = channel
+    }
+}
+
+#if compiler(>=6.2)
+/// audio_service owns the now playing dictionary and replaces it as a whole on
+/// every update. The animated artwork is therefore added inside the setter.
+@available(iOS 26.0, *)
+final class AnimatedLockScreenArtwork {
+    static let shared = AnimatedLockScreenArtwork()
+
+    private var albumTitle: String?
+    private var artworks: [String: MPMediaItemAnimatedArtwork] = [:]
+
+    private init() {
+        let original = #selector(setter: MPNowPlayingInfoCenter.nowPlayingInfo)
+        let replacement = #selector(MPNowPlayingInfoCenter.finamp_setNowPlayingInfo(_:))
+        if let originalMethod = class_getInstanceMethod(MPNowPlayingInfoCenter.self, original),
+           let replacementMethod = class_getInstanceMethod(MPNowPlayingInfoCenter.self, replacement) {
+            method_exchangeImplementations(originalMethod, replacementMethod)
+        }
+    }
+
+    func set(albumTitle: String?, square: String?, tall: String?) {
+        self.albumTitle = albumTitle
+        artworks = [:]
+        let supported = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
+        for (key, path) in [
+            (MPNowPlayingInfoProperty1x1AnimatedArtwork, square),
+            (MPNowPlayingInfoProperty3x4AnimatedArtwork, tall),
+        ] {
+            guard let path, supported.contains(key) else { continue }
+            artworks[key] = Self.artwork(URL(fileURLWithPath: path))
+        }
+        let center = MPNowPlayingInfoCenter.default()
+        if let info = center.nowPlayingInfo {
+            center.nowPlayingInfo = info
+        }
+    }
+
+    /// Adds the artwork to `info`, but only for tracks of the album it belongs to.
+    func decorate(_ info: [String: Any]) -> [String: Any] {
+        var result = info
+        result.removeValue(forKey: MPNowPlayingInfoProperty1x1AnimatedArtwork)
+        result.removeValue(forKey: MPNowPlayingInfoProperty3x4AnimatedArtwork)
+        guard let albumTitle, result[MPMediaItemPropertyAlbumTitle] as? String == albumTitle else {
+            return result
+        }
+        for (key, artwork) in artworks {
+            result[key] = artwork
+        }
+        return result
+    }
+
+    private static func artwork(_ video: URL) -> MPMediaItemAnimatedArtwork {
+        // The path contains the album directory, so it identifies the artwork.
+        MPMediaItemAnimatedArtwork(
+            artworkID: video.path,
+            previewImageRequestHandler: { _ in
+                // The preview has to have the aspect ratio of the video: use its first frame.
+                let generator = AVAssetImageGenerator(asset: AVURLAsset(url: video))
+                generator.appliesPreferredTrackTransform = true
+                guard let frame = try? await generator.image(at: .zero).image else { return nil }
+                return UIImage(cgImage: frame)
+            },
+            videoAssetFileURLRequestHandler: { _ in video }
+        )
+    }
+}
+
+extension MPNowPlayingInfoCenter {
+    @available(iOS 26.0, *)
+    @objc fileprivate func finamp_setNowPlayingInfo(_ info: [String: Any]?) {
+        // The implementations are exchanged, so this calls the original setter.
+        finamp_setNowPlayingInfo(info.map(AnimatedLockScreenArtwork.shared.decorate))
+    }
+}
+#endif

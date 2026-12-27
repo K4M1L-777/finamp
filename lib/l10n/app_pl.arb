@@ -3744,5 +3744,16 @@
     "trayHideWindow": "Zwiń Finamp do zasobnika",
     "trayQuit": "Zakończ Finamp",
     "trayNothingPlaying": "Nic nie jest odtwarzane",
-    "trayTooltipPlaying": "{track} - Finamp"
+    "trayTooltipPlaying": "{track} - Finamp",
+  "externalArtworksTitle": "Zewnętrzne okładki",
+  "externalArtworksEnable": "Używaj okładek z Apple Music",
+  "externalArtworksEnableSubtitle": "Nazwy albumów i wykonawców z Twojej biblioteki są wysyłane do Apple, aby znaleźć właściwe wydanie.",
+  "animatedArtworks": "Animowane okładki",
+  "animatedArtworksSubtitle": "Pokazuje ruchomą okładkę w tle odtwarzacza. Filmy są pobierane w najwyższej jakości i mogą być duże.",
+  "artworkOverLockScreen": "Pokazuj odtwarzacz nad ekranem blokady",
+  "artworkOverLockScreenSubtitle": "Jeśli zablokujesz telefon przy otwartym odtwarzaczu z animowaną okładką, sterowanie będzie dostępne bez odblokowania. Może z niego skorzystać każdy, kto trzyma telefon.",
+  "appleMusicStorefront": "Kod kraju Apple Music",
+  "externalArtworkCurrentMatch": "Dopasowane wydanie bieżącego albumu",
+  "externalArtworkNoMatch": "Brak dopasowania",
+  "externalArtworkClearCache": "Usuń pobrane okładki"
 }

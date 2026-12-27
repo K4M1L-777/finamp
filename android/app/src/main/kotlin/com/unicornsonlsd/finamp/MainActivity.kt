@@ -1,8 +1,12 @@
 package com.unicornsonlsd.finamp
 
+import android.app.KeyguardManager
 import android.app.UiModeManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.Intent.CATEGORY_APP_MUSIC
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore.INTENT_ACTION_MUSIC_PLAYER
@@ -10,7 +14,9 @@ import android.provider.Settings
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
+import android.view.WindowManager
 import androidx.annotation.WorkerThread
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.mediarouter.app.SystemOutputSwitcherDialogController
@@ -42,15 +48,66 @@ class MainActivity : AudioServiceActivity() {
 
         private const val SET_NATIVE_THEME_CHANNEL = "com.unicornsonlsd.finamp/set_native_theme"
         private const val SET_NATIVE_THEME_CHANNEL_LOG_TAG = "setNativeThemeChannel"
+
+        private const val LOCK_SCREEN_ARTWORK_CHANNEL = "com.unicornsonlsd.finamp/lock_screen_artwork"
     }
 
     private lateinit var mediaRouter: MediaRouter
+
+    private var lockScreenChannel: MethodChannel? = null
+    private var showOverLockScreen = false
+
+    private val lockStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> reportLockState(true)
+                Intent.ACTION_USER_PRESENT -> reportLockState(false)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         updateIntent(intent)
         super.onCreate(savedInstanceState)
 
         mediaRouter = MediaRouter.getInstance(this)
+
+        val lockStateFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(this, lockStateReceiver, lockStateFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        reportLockState(keyguardManager().isKeyguardLocked)
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(lockStateReceiver)
+        super.onDestroy()
+    }
+
+    private fun keyguardManager() = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+
+    private fun reportLockState(locked: Boolean) {
+        if (showOverLockScreen) {
+            lockScreenChannel?.invokeMethod("lockStateChanged", locked)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setShowOverLockScreen(show: Boolean) {
+        showOverLockScreen = show
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(show)
+        } else if (show) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
+        reportLockState(keyguardManager().isKeyguardLocked)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -69,6 +126,26 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        lockScreenChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            LOCK_SCREEN_ARTWORK_CHANNEL,
+        ).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setShowOverLockScreen" -> {
+                        setShowOverLockScreen(call.arguments as? Boolean ?: false)
+                        result.success(null)
+                    }
+                    "requestUnlock" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            keyguardManager().requestDismissKeyguard(this@MainActivity, null)
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             CLIENT_CERT_CHANNEL,

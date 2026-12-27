@@ -8,6 +8,7 @@ import 'package:finamp/menus/server_sharing_menu.dart';
 import 'package:finamp/screens/accessibility_settings_screen.dart';
 import 'package:finamp/screens/audio_service_settings_screen.dart';
 import 'package:finamp/screens/downloads_settings_screen.dart';
+import 'package:finamp/screens/external_artwork_settings_screen.dart';
 import 'package:finamp/screens/home_screen_settings_screen.dart';
 import 'package:finamp/screens/interaction_settings_screen.dart';
 import 'package:finamp/screens/language_selection_screen.dart';
@@ -188,6 +189,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             leading: const Icon(Icons.widgets),
             title: Text(AppLocalizations.of(context)!.layoutAndTheme),
             onTap: () => Navigator.of(context).pushNamed(LayoutSettingsScreen.routeName),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(AppLocalizations.of(context)!.externalArtworksTitle),
+            onTap: () => Navigator.of(context).pushNamed(ExternalArtworkSettingsScreen.routeName),
           ),
           ListTile(
             leading: const Icon(TablerIcons.accessible),

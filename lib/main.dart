@@ -3,6 +3,9 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:finamp/screens/external_artwork_settings_screen.dart';
+import 'package:finamp/services/external_artwork/platform_artwork.dart';
+import 'package:fvp/fvp.dart' as fvp;
 import 'package:app_links/app_links.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:background_downloader/background_downloader.dart';
@@ -136,6 +139,14 @@ Future<void> main(List<String> args, {bool integrationTesting = false, bool logi
 
   try {
     startTime = DateTime.now();
+    // video_player has no desktop implementation of its own on these two.
+    if (Platform.isWindows || Platform.isLinux) {
+      fvp.registerWith(
+        options: {
+          'platforms': ['windows', 'linux'],
+        },
+      );
+    }
     await setupLogging();
     await _setupEdgeToEdgeOverlayStyle();
     _mainLog.info("Setup edge-to-edge overlay");
@@ -170,6 +181,7 @@ Future<void> main(List<String> args, {bool integrationTesting = false, bool logi
     _mainLog.info("Setup PlayOnService");
     await _setupPlaybackServices();
     _mainLog.info("Setup audio player");
+    startLockScreenArtworkSync(GetIt.instance<ProviderContainer>());
     await _setupKeepScreenOnHelper();
     _mainLog.info("Setup KeepScreenOnHelper");
     _setupTrayService(args);
@@ -1065,6 +1077,7 @@ class FinampApp extends ConsumerWidget {
         LayoutSettingsScreen.routeName: (context) => const LayoutSettingsScreen(),
         CustomizationSettingsScreen.routeName: (context) => const CustomizationSettingsScreen(),
         PlayerSettingsScreen.routeName: (context) => const PlayerSettingsScreen(),
+        ExternalArtworkSettingsScreen.routeName: (context) => const ExternalArtworkSettingsScreen(),
         LyricsSettingsScreen.routeName: (context) => const LyricsSettingsScreen(),
         LanguageSelectionScreen.routeName: (context) => const LanguageSelectionScreen(),
         AlbumSettingsScreen.routeName: (context) => const AlbumSettingsScreen(),

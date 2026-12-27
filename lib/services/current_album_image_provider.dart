@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:finamp/models/finamp_models.dart';
+import 'package:finamp/services/external_artwork/external_artwork_provider.dart';
 import 'package:finamp/services/queue_service.dart';
 import 'package:finamp/services/theme_provider.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_it/get_it.dart';
 
@@ -40,6 +44,14 @@ final currentAlbumImageProvider = Provider<FinampImage>((ref) {
     // Setting useIsolate to false provides negligible speedup for player images and induces lag, so use true.
     final albumImage = ref.watch(albumImageProvider(request));
     assert(albumImage.fullQuality);
+    final external = ref.watch(externalArtworkProvider(ExternalArtworkRequest(currentTrack))).valueOrNull;
+    if (external != null) {
+      return FinampThemeImage(
+        FileImage(File(external.coverPath), scale: 0.25),
+        ThemeInfo(currentTrack, useIsolate: true),
+        fullQuality: true,
+      );
+    }
     return albumImage.asTheme(ThemeInfo(currentTrack, useIsolate: true));
   }
   return FinampImage.empty();

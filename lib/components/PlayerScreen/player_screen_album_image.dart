@@ -14,6 +14,7 @@ import 'package:simple_gesture_detector/simple_gesture_detector.dart';
 
 import '../../menus/track_menu.dart';
 import '../../services/current_album_image_provider.dart';
+import '../../services/external_artwork/external_artwork_provider.dart';
 import '../../services/favorite_provider.dart';
 import '../album_image.dart';
 
@@ -88,21 +89,27 @@ class PlayerScreenAlbumImage extends ConsumerWidget {
                   final minPadding = ref.watch(finampSettingsProvider.playerScreenCoverMinimumPadding);
                   final horizontalPadding = constraints.maxWidth * (minPadding / 100.0);
                   final verticalPadding = constraints.maxHeight * (minPadding / 100.0);
-                  return Padding(
-                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: verticalPadding),
-                    child: AlbumImage(
-                      imageListenable: currentAlbumImageProvider,
-                      borderRadius: BorderRadius.circular(8.0),
-                      // Load player cover at max size to allow more seamless scaling
-                      autoScale: false,
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            blurRadius: 24,
-                            offset: const Offset(0, 4),
-                            color: Colors.black.withValues(alpha: 0.3),
-                          ),
-                        ],
+                  // The animated artwork behind the player replaces the cover. It stays
+                  // laid out (and tappable), only invisible.
+                  return AnimatedOpacity(
+                    opacity: ref.watch(animatedArtworkVisibleProvider) ? 0.0 : 1.0,
+                    duration: const Duration(milliseconds: 300),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: verticalPadding),
+                      child: AlbumImage(
+                        imageListenable: currentAlbumImageProvider,
+                        borderRadius: BorderRadius.circular(8.0),
+                        // Load player cover at max size to allow more seamless scaling
+                        autoScale: false,
+                        decoration: BoxDecoration(
+                          boxShadow: [
+                            BoxShadow(
+                              blurRadius: 24,
+                              offset: const Offset(0, 4),
+                              color: Colors.black.withValues(alpha: 0.3),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );

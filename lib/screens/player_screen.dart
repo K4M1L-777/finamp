@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:balanced_text/balanced_text.dart';
+import 'package:finamp/components/PlayerScreen/animated_artwork_background.dart';
 import 'package:finamp/components/Buttons/simple_button.dart';
 import 'package:finamp/components/PlayerScreen/control_area.dart';
 import 'package:finamp/components/PlayerScreen/player_screen_album_image.dart';
@@ -311,6 +312,7 @@ class _PlayerScreenContent extends ConsumerWidget {
               body: Stack(
                 children: [
                   if (ref.watch(finampSettingsProvider.useCoverAsBackground)) const BlurredPlayerScreenBackground(),
+                  const AnimatedArtworkBackground(),
                   SafeArea(
                     minimum: EdgeInsets.only(top: toolbarHeight),
                     child: LayoutBuilder(

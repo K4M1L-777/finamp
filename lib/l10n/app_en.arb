@@ -3956,5 +3956,16 @@
             }
         }
     },
-    "queueRestoreCancel": "Cancel Restore"
+    "queueRestoreCancel": "Cancel Restore",
+  "externalArtworksTitle": "External artworks",
+  "externalArtworksEnable": "Use artwork from Apple Music",
+  "externalArtworksEnableSubtitle": "Album names and artists from your library are sent to Apple to find the matching release.",
+  "animatedArtworks": "Animated artworks",
+  "animatedArtworksSubtitle": "Show moving artwork behind the player. Videos are downloaded in the highest quality and can be large.",
+  "artworkOverLockScreen": "Show player over lock screen",
+  "artworkOverLockScreenSubtitle": "If you lock the phone while the player with animated artwork is open, playback controls appear without unlocking. Anyone holding the phone can use them.",
+  "appleMusicStorefront": "Apple Music country code",
+  "externalArtworkCurrentMatch": "Matched release for the current album",
+  "externalArtworkNoMatch": "No match",
+  "externalArtworkClearCache": "Delete downloaded artworks"
 }

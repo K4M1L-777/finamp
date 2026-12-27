@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:finamp/services/external_artwork/external_artwork_provider.dart';
 import 'package:app_links/app_links.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:collection/collection.dart';
@@ -184,6 +185,8 @@ class QueueService {
 
   ProviderSubscription<AlbumImageInfo>? _latestAlbumImage;
 
+  ProviderSubscription<Object?>? _latestExternalArtwork;
+
   void _buildQueueFromNativePlayerQueue({bool logUpdate = true, int? indexOverride}) {
     final playbackHistoryService = GetIt.instance<PlaybackHistoryService>();
 
@@ -287,9 +290,11 @@ class QueueService {
     if (currentMediaItem != null) {
       final item = jellyfin_models.BaseItemDto.fromJson(currentMediaItem.extras!["itemJson"] as Map<String, dynamic>);
       final artRequest = AlbumImageRequest(item: item);
+      final externalRequest = ExternalArtworkRequest(item);
 
       void updateMediaItem(AlbumImageInfo latest, bool force) async {
-        var artUri = latest.uri;
+        final external = _providers.read(externalArtworkProvider(externalRequest)).valueOrNull;
+        var artUri = external == null ? latest.uri : Uri.file(external.systemCoverPath);
         if (artUri == null) {
           // replace with placeholder art
           final applicationSupportDirectory = await getApplicationSupportDirectory();
@@ -318,6 +323,11 @@ class QueueService {
       _latestAlbumImage = _providers.listen(
         albumImageProvider(artRequest),
         (_, latest) => updateMediaItem(latest, false),
+      );
+      _latestExternalArtwork?.close();
+      _latestExternalArtwork = _providers.listen(
+        externalArtworkProvider(externalRequest),
+        (_, _) => updateMediaItem(_providers.read(albumImageProvider(artRequest)), false),
       );
       updateMediaItem(_providers.read(albumImageProvider(artRequest)), true);
     }
