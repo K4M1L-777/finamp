@@ -105,8 +105,9 @@ class RenderCachePaint extends RenderProxyBox {
   set screenSize(Size value) {
     if (value != _screenSize) {
       _disposeCache();
+      _screenSize = value;
+      markNeedsLayout();
     }
-    _screenSize = value;
   }
 
   static final Map<int, (List<RenderCachePaint>, ui.Image?)> _cache = {};
@@ -123,31 +124,56 @@ class RenderCachePaint extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, ui.Offset offset) {
-    if (_cache[_cacheKey] != null) {
-      if (!_cache[_cacheKey]!.$1.contains(this)) {
+    final key = _cacheKey;
+    final entry = _cache[key];
+    if (entry != null) {
+      if (!entry.$1.contains(this)) {
         // Add use to list of widgets using image
-        _cache[_cacheKey]!.$1.add(this);
+        entry.$1.add(this);
       }
-      if (_cache[_cacheKey]!.$2 != null) {
+      if (entry.$2 != null) {
         // Use cached child
-        context.canvas.drawImage(_cache[_cacheKey]!.$2!, offset, Paint());
+        context.canvas.drawImage(entry.$2!, offset, Paint());
       } else {
         // Image is currently building, so paint child and move on.
         super.paint(context, offset);
       }
     } else {
       // Create cache entry
-      _cache[_cacheKey] = ([this], null);
+      _cache[key] = ([this], null);
       // Paint our child
       super.paint(context, offset);
       // Save image of child to cache
-      final OffsetLayer offsetLayer = layer! as OffsetLayer;
+      final OffsetLayer? offsetLayer = layer as OffsetLayer?;
+      if (offsetLayer == null || _screenSize.isEmpty) {
+        _cache.remove(key);
+        return;
+      }
+      final bounds = offset & _screenSize;
       Future.sync(() async {
-        _cache[_cacheKey] = (_cache[_cacheKey]!.$1, await offsetLayer.toImage(offset & _screenSize));
+        if (!attached || _cache[key] == null) return;
+        final ui.Image image;
+        try {
+          image = await offsetLayer.toImage(bounds);
+        } on StateError {
+          // Layer was disposed while the widget was being torn down or resized.
+          _cache.remove(key);
+          return;
+        }
+        final current = _cache[key];
+        if (current == null || current.$1.isEmpty) {
+          image.dispose();
+          _cache.remove(key);
+          return;
+        }
+        current.$2?.dispose();
+        _cache[key] = (current.$1, image);
         // Schedule repaint next frame because the image is lighter than the full
         // child during compositing, which is more frequent than paints.
-        for (var element in _cache[_cacheKey]!.$1) {
-          element.markNeedsPaint();
+        for (var element in current.$1) {
+          if (element.attached) {
+            element.markNeedsPaint();
+          }
         }
       });
     }

@@ -76,7 +76,10 @@ class _AnimatedArtworkBackgroundState extends ConsumerState<AnimatedArtworkBackg
     return Positioned.fill(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final path = settings.animatedEnabled && !reduceMotion
+          // Wide / landscape windows render the animated artwork inside the
+          // album card instead of stretching it across the full screen.
+          final isWide = constraints.maxWidth > constraints.maxHeight * 1.15;
+          final path = settings.animatedEnabled && !reduceMotion && !isWide
               ? animatedArtworkPathFor(artwork, constraints.biggest)
               : null;
           if (path != _readyPath && _readyPath != null) {
@@ -109,17 +112,27 @@ class _AnimatedArtworkBackgroundState extends ConsumerState<AnimatedArtworkBackg
               if (visible)
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.0, 0.2, 0.55, 1.0],
-                      colors: [
-                        base.withValues(alpha: 0.55),
-                        base.withValues(alpha: 0.0),
-                        base.withValues(alpha: 0.25),
-                        base.withValues(alpha: 0.85),
-                      ],
-                    ),
+                    gradient: constraints.maxWidth > constraints.maxHeight * 1.15
+                        ? LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.18],
+                            colors: [
+                              base.withValues(alpha: 0.55),
+                              base.withValues(alpha: 0.0),
+                            ],
+                          )
+                        : LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.2, 0.55, 1.0],
+                            colors: [
+                              base.withValues(alpha: 0.55),
+                              base.withValues(alpha: 0.0),
+                              base.withValues(alpha: 0.25),
+                              base.withValues(alpha: 0.85),
+                            ],
+                          ),
                   ),
                 ),
             ],

@@ -20,10 +20,14 @@ String? animatedArtworkPathFor(ExternalArtwork? artwork, Size size) {
 
 /// A muted, looping video covering its parent.
 class AnimatedArtworkVideo extends ConsumerStatefulWidget {
-  const AnimatedArtworkVideo({required this.path, this.onReady, super.key});
+  const AnimatedArtworkVideo({required this.path, this.onReady, this.adaptive = true, super.key});
 
   final String path;
   final VoidCallback? onReady;
+
+  /// When true, adapts to wide/tall containers with a soft edge fade instead of
+  /// cropping heavily with [BoxFit.cover].
+  final bool adaptive;
 
   @override
   ConsumerState<AnimatedArtworkVideo> createState() => _AnimatedArtworkVideoState();
@@ -98,23 +102,99 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(_controller?.dispose());
+    final controller = _controller;
+    _controller = null;
+    unawaited(controller?.dispose());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    if (controller == null) return const SizedBox.shrink();
-    return ClipRect(
-      child: FittedBox(
-        fit: BoxFit.cover,
-        child: SizedBox(
-          width: controller.value.size.width,
-          height: controller.value.size.height,
-          child: VideoPlayer(controller),
-        ),
-      ),
+    if (controller == null || controller.value.size.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final videoSize = controller.value.size;
+    final videoAspect = videoSize.width / videoSize.height;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final maxHeight = constraints.maxHeight;
+        if (maxWidth <= 0 || maxHeight <= 0) return const SizedBox.shrink();
+        final containerAspect = maxWidth / maxHeight;
+
+        final video = FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(width: videoSize.width, height: videoSize.height, child: VideoPlayer(controller)),
+        );
+
+        if (!widget.adaptive) {
+          return ClipRect(child: video);
+        }
+
+        // Wide / landscape container: fit full height on the left and fade the
+        // right edge into the background behind the controls.
+        if (containerAspect > videoAspect * 1.15) {
+          final width = (maxHeight * videoAspect).clamp(0.0, maxWidth);
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: width,
+              height: maxHeight,
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  stops: const [0.0, 0.50, 0.66, 0.80, 0.91, 1.0],
+                  colors: [
+                    Colors.white,
+                    Colors.white,
+                    Colors.white.withValues(alpha: 0.82),
+                    Colors.white.withValues(alpha: 0.44),
+                    Colors.white.withValues(alpha: 0.14),
+                    Colors.transparent,
+                  ],
+                ).createShader(bounds),
+                child: ClipRect(child: video),
+              ),
+            ),
+          );
+        }
+
+        // Tall / portrait container: fit full width at the top and fade the
+        // bottom edge into the background behind the controls.
+        if (containerAspect < videoAspect * 0.85) {
+          final height = (maxWidth / videoAspect).clamp(0.0, maxHeight);
+          return Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: maxWidth,
+              height: height,
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.62, 0.76, 0.87, 0.95, 1.0],
+                  colors: [
+                    Colors.white,
+                    Colors.white,
+                    Colors.white.withValues(alpha: 0.82),
+                    Colors.white.withValues(alpha: 0.42),
+                    Colors.white.withValues(alpha: 0.12),
+                    Colors.transparent,
+                  ],
+                ).createShader(bounds),
+                child: ClipRect(child: video),
+              ),
+            ),
+          );
+        }
+
+        return ClipRect(child: video);
+      },
     );
   }
 }

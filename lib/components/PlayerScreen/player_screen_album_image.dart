@@ -15,8 +15,10 @@ import 'package:simple_gesture_detector/simple_gesture_detector.dart';
 import '../../menus/track_menu.dart';
 import '../../services/current_album_image_provider.dart';
 import '../../services/external_artwork/external_artwork_provider.dart';
+import '../../services/external_artwork/external_artwork_settings.dart';
 import '../../services/favorite_provider.dart';
 import '../album_image.dart';
+import 'animated_artwork_video.dart';
 
 class PlayerScreenAlbumImage extends ConsumerWidget {
   const PlayerScreenAlbumImage({super.key, this.showHiddenPlayerActions = false});
@@ -91,25 +93,51 @@ class PlayerScreenAlbumImage extends ConsumerWidget {
                   final verticalPadding = constraints.maxHeight * (minPadding / 100.0);
                   // The animated artwork behind the player replaces the cover. It stays
                   // laid out (and tappable), only invisible.
+                  final backgroundVisible = ref.watch(animatedArtworkVisibleProvider);
+                  final artworkSettings = ref.watch(externalArtworkSettingsProvider);
+                  final externalArtwork = ref.watch(currentExternalArtworkProvider);
+                  final reduceMotion = MediaQuery.disableAnimationsOf(context);
+                  final playerSize = MediaQuery.sizeOf(context);
+                  final isWide = playerSize.width > playerSize.height * 1.15;
+                  final cardVideoPath = isWide && !backgroundVisible && artworkSettings.animatedEnabled && !reduceMotion
+                      ? (externalArtwork?.squareVideoPath ?? externalArtwork?.tallVideoPath)
+                      : null;
+
                   return AnimatedOpacity(
-                    opacity: ref.watch(animatedArtworkVisibleProvider) ? 0.0 : 1.0,
+                    opacity: backgroundVisible ? 0.0 : 1.0,
                     duration: const Duration(milliseconds: 300),
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: verticalPadding),
-                      child: AlbumImage(
-                        imageListenable: currentAlbumImageProvider,
-                        borderRadius: BorderRadius.circular(8.0),
-                        // Load player cover at max size to allow more seamless scaling
-                        autoScale: false,
-                        decoration: BoxDecoration(
-                          boxShadow: [
-                            BoxShadow(
-                              blurRadius: 24,
-                              offset: const Offset(0, 4),
-                              color: Colors.black.withValues(alpha: 0.3),
+                      child: Stack(
+                        fit: StackFit.passthrough,
+                        children: [
+                          AlbumImage(
+                            imageListenable: currentAlbumImageProvider,
+                            borderRadius: BorderRadius.circular(8.0),
+                            // Load player cover at max size to allow more seamless scaling
+                            autoScale: false,
+                            decoration: BoxDecoration(
+                              boxShadow: [
+                                BoxShadow(
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 4),
+                                  color: Colors.black.withValues(alpha: 0.3),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          if (cardVideoPath != null)
+                            Positioned.fill(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8.0),
+                                child: AnimatedArtworkVideo(
+                                  key: ValueKey(cardVideoPath),
+                                  path: cardVideoPath,
+                                  adaptive: false,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   );
