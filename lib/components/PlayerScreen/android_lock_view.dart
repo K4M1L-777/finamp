@@ -31,7 +31,10 @@ class AndroidLockGuard {
   }
 
   void stop() {
-    if (_active == this) _active = null;
+    if (_active == this) {
+      _active = null;
+      lockScreenArtworkChannel.setMethodCallHandler(null);
+    }
     _setLocked(false);
   }
 
@@ -39,12 +42,18 @@ class AndroidLockGuard {
     final navigator = GlobalSnackbar.navigatorState;
     if (navigator == null) return;
     if (locked && _route == null) {
-      _route = PageRouteBuilder<void>(
+      final route = PageRouteBuilder<void>(
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
         pageBuilder: (_, _, _) => const _AndroidLockView(),
       );
-      unawaited(navigator.push(_route!));
+      _route = route;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_route == route && navigator.mounted) {
+          unawaited(navigator.push(route));
+        }
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
     } else if (!locked && _route != null) {
       final route = _route!;
       _route = null;

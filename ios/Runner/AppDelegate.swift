@@ -50,6 +50,18 @@ let flutterEngine = FlutterEngine(name: "SharedEngine", project: nil, allowHeadl
         }
         return nil
     }
+
+    override func applicationWillTerminate(_ application: UIApplication) {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            AnimatedLockScreenArtwork.shared.set(albumTitle: nil, square: nil, tall: nil)
+        }
+        #endif
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        UIApplication.shared.endReceivingRemoteControlEvents()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        super.applicationWillTerminate(application)
+    }
 }
 
 private func setExcludeFromiCloudBackup(_ dir: URL, isExcluded: Bool) throws {

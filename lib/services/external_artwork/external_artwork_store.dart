@@ -217,8 +217,12 @@ class ExternalArtworkStore {
       final target = File(path.join(directory.path, name));
       if (target.existsSync()) return;
       final limit = limits?[name] as int?;
-      for (final variant in variants.where(shape)) {
-        if (limit != null && variant.pixels >= limit) continue;
+      final matching = variants.where((v) => shape(v) && (limit == null || v.pixels < limit)).toList();
+      // Prefer <= 1440px variants so mobile devices don't download 30-40 MB 4K
+      // HEVC loops that load slowly and stutter on hardware decoders.
+      final capped = matching.where((v) => v.width <= 1440 && v.height <= 1440).toList();
+      final ordered = [...capped, ...matching.where((v) => v.width > 1440 || v.height > 1440)];
+      for (final variant in ordered) {
         final parts = await _client.parts(variant);
         if (parts == null) continue;
         await _client.download(parts, target);

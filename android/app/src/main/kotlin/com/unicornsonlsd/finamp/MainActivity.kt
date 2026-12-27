@@ -61,6 +61,7 @@ class MainActivity : AudioServiceActivity() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> reportLockState(true)
+                Intent.ACTION_SCREEN_ON -> reportLockState(keyguardManager().isKeyguardLocked)
                 Intent.ACTION_USER_PRESENT -> reportLockState(false)
             }
         }
@@ -74,14 +75,22 @@ class MainActivity : AudioServiceActivity() {
 
         val lockStateFilter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
-        ContextCompat.registerReceiver(this, lockStateReceiver, lockStateFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, lockStateReceiver, lockStateFilter, ContextCompat.RECEIVER_EXPORTED)
     }
 
     override fun onResume() {
         super.onResume()
         reportLockState(keyguardManager().isKeyguardLocked)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            reportLockState(keyguardManager().isKeyguardLocked)
+        }
     }
 
     override fun onDestroy() {
@@ -138,7 +147,14 @@ class MainActivity : AudioServiceActivity() {
                     }
                     "requestUnlock" -> {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            keyguardManager().requestDismissKeyguard(this@MainActivity, null)
+                            keyguardManager().requestDismissKeyguard(
+                                this@MainActivity,
+                                object : KeyguardManager.KeyguardDismissCallback() {
+                                    override fun onDismissSucceeded() {
+                                        reportLockState(false)
+                                    }
+                                },
+                            )
                         }
                         result.success(null)
                     }

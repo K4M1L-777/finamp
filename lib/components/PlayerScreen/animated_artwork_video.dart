@@ -73,9 +73,22 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
       await controller.dispose();
       return;
     }
+    controller.addListener(_onControllerUpdate);
     setState(() => _controller = controller);
     _updatePlayback();
     widget.onReady?.call();
+  }
+
+  void _onControllerUpdate() {
+    final controller = _controller;
+    if (controller == null || !mounted) return;
+    if (controller.value.hasError) {
+      _log.warning('Animated artwork playback error: ${controller.value.errorDescription}');
+      return;
+    }
+    if (_visible && _resumed && controller.value.isInitialized && !controller.value.isPlaying && !controller.value.isBuffering) {
+      unawaited(controller.play());
+    }
   }
 
   void _updatePlayback() {
@@ -104,6 +117,7 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
     WidgetsBinding.instance.removeObserver(this);
     final controller = _controller;
     _controller = null;
+    controller?.removeListener(_onControllerUpdate);
     unawaited(controller?.dispose());
     super.dispose();
   }
