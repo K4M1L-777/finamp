@@ -14,12 +14,22 @@ final _log = Logger('ExternalArtwork');
 
 final externalArtworkStoreProvider = Provider((_) => ExternalArtworkStore());
 
-/// Identifies the album of a track. Tracks of one album share their artwork.
+/// Identifies the album of a track. Tracks of one album (including copies in
+/// different codecs) share their artwork.
 class ExternalArtworkRequest {
-  ExternalArtworkRequest(this.track) : key = track.albumId?.raw ?? '${track.albumArtist}|${track.album ?? track.name}';
+  ExternalArtworkRequest(this.track) : key = _cacheKey(track);
 
   final BaseItemDto track;
   final String key;
+
+  static String _cacheKey(BaseItemDto track) {
+    final album = normalizeText(track.album ?? '');
+    final artist = normalizeText(track.albumArtist ?? track.artists?.firstOrNull ?? '');
+    if (album.isNotEmpty && artist.isNotEmpty) {
+      return '$artist|$album';
+    }
+    return track.albumId?.raw ?? '${track.albumArtist}|${track.album ?? track.name}';
+  }
 
   @override
   bool operator ==(Object other) => other is ExternalArtworkRequest && other.key == key;
@@ -45,7 +55,7 @@ Future<LocalAlbum> _loadLocalAlbum(BaseItemDto track, bool online) async {
   }
   final artists = <String>{if (track.albumArtist != null) track.albumArtist!, ...?track.artists};
   return LocalAlbum(
-    title: track.album ?? '',
+    title: track.album ?? track.name ?? '',
     artists: artists.toList(),
     trackTitles: [
       for (final t in tracks)

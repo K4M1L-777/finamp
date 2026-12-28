@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:finamp/color_schemes.g.dart';
 import 'package:finamp/components/Buttons/finamp_extended_floating_action_button.dart';
@@ -29,6 +30,7 @@ import '../components/PlayerScreen/queue_list.dart';
 import '../components/PlayerScreen/track_name_content.dart';
 import '../components/finamp_app_bar_back_button.dart';
 import '../services/finamp_settings_helper.dart';
+import '../services/lyrics/lyrics_sources_settings.dart';
 import '../services/theme_provider.dart';
 import 'blurred_player_screen_background.dart';
 import 'player_screen.dart';
@@ -102,6 +104,22 @@ class _LyricsScreenContentState extends ConsumerState<_LyricsScreenContent> {
         body: Stack(
           children: [
             if (ref.watch(finampSettingsProvider.useCoverAsBackground)) const BlurredPlayerScreenBackground(),
+            if (ref.watch(lyricsSourcesSettingsProvider.select((s) => s.appleMusicStyle)))
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.45),
+                        Colors.black.withValues(alpha: 0.25),
+                        Colors.black.withValues(alpha: 0.55),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             SafeArea(
               minimum: EdgeInsets.only(top: toolbarHeight),
               child: LayoutBuilder(
@@ -208,17 +226,17 @@ class _LyricsViewState extends ConsumerState<LyricsView> with WidgetsBindingObse
       if (currentLineNotifier.value != closestLineIndex && mounted) {
         currentLineNotifier.value = closestLineIndex; // Rebuild to update the current line
         if (autoScrollController.hasClients && isAutoScrollEnabled) {
-          MediaQuery.disableAnimationsOf(context);
+          final disableAnimations = MediaQuery.disableAnimationsOf(context);
+          final appleMusicStyle = ref.read(lyricsSourcesSettingsProvider).appleMusicStyle;
+          final scrollDuration = disableAnimations
+              ? const Duration(milliseconds: 1)
+              : Duration(milliseconds: appleMusicStyle ? 520 : 300);
           if (closestLineIndex < 0) {
             unawaited(
               autoScrollController.scrollToIndex(
                 -1,
                 preferPosition: AutoScrollPosition.middle,
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? const Duration(
-                        milliseconds: 1,
-                      ) // there's an assertion in the library forbidding a duration of 0, so we use 1ms instead to get instant scrolling
-                    : const Duration(milliseconds: 300),
+                duration: scrollDuration,
               ),
             );
           } else {
@@ -226,11 +244,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> with WidgetsBindingObse
               autoScrollController.scrollToIndex(
                 closestLineIndex,
                 preferPosition: AutoScrollPosition.middle,
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? const Duration(
-                        milliseconds: 1,
-                      ) // there's an assertion in the library forbidding a duration of 0, so we use 1ms instead to get instant scrolling
-                    : const Duration(milliseconds: 300),
+                duration: scrollDuration,
               ),
             );
           }
@@ -370,6 +384,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> with WidgetsBindingObse
                               child: _LyricLine(
                                 lineNumber: index,
                                 line: line,
+                                isAutoScrollEnabled: isAutoScrollEnabled,
                                 onTap: () async {
                                   // Seek to the start of the line + 1 millisecond to account for player inaccuracy
                                   await GetIt.instance<MusicPlayerBackgroundTask>().seek(
@@ -441,21 +456,138 @@ class _LyricLine extends ConsumerWidget {
   final VoidCallback? onTap;
   final int lineNumber;
   final ValueNotifier<int?> currentLineNumberNotifier;
+  final bool isAutoScrollEnabled;
 
-  const _LyricLine({required this.line, required this.lineNumber, required this.currentLineNumberNotifier, this.onTap});
+  const _LyricLine({
+    required this.line,
+    required this.lineNumber,
+    required this.currentLineNumberNotifier,
+    required this.isAutoScrollEnabled,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appleMusicStyle = ref.watch(lyricsSourcesSettingsProvider.select((s) => s.appleMusicStyle));
     final isSynchronized = line.start != null;
     final showTimestamp =
         isSynchronized && !line.text.isNullOrBlank && ref.watch(finampSettingsProvider.showLyricsTimestamps);
+    final baseFontSize = lyricsFontSizeToSize(ref.watch(finampSettingsProvider.lyricsFontSize)).toDouble();
+
+    if (appleMusicStyle) {
+      final trimmed = line.text?.trim() ?? '';
+      final isBackingVocal = trimmed.startsWith('(') && trimmed.endsWith(')') && trimmed.length > 2;
+      final fontSize = isBackingVocal ? baseFontSize * 0.76 : baseFontSize * 1.08;
+      final currentLineStyle = TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w700,
+        height: 1.18,
+        letterSpacing: -0.5,
+        fontSize: fontSize,
+      );
+      final lowlightStyle = currentLineStyle.copyWith(
+        color: Colors.white.withValues(alpha: isBackingVocal ? 0.30 : 0.36),
+      );
+      final cueGreyStyle = currentLineStyle.copyWith(color: Colors.white.withValues(alpha: 0.42));
+      final cueHighlightStyle = currentLineStyle;
+      final cueFadeStyle = currentLineStyle.copyWith(color: Colors.white.withValues(alpha: 0.76));
+
+      final lineContent = _LyricLineText(
+        line: line,
+        lineNumber: lineNumber,
+        currentLineNumberNotifier: currentLineNumberNotifier,
+        lowlightStyle: lowlightStyle,
+        cueGreyStyle: cueGreyStyle,
+        cueHighlightStyle: cueHighlightStyle,
+        unSyncedStyle: currentLineStyle,
+        currentLineStyle: currentLineStyle,
+        cueFadeStyle: cueFadeStyle,
+        appleMusicStyle: true,
+      );
+
+      final alignment = lyricsAlignmentToTextAlign(ref.watch(finampSettingsProvider.lyricsAlignment));
+      final scaleAlignment = switch (alignment) {
+        TextAlign.center => Alignment.center,
+        TextAlign.end || TextAlign.right => Alignment.centerRight,
+        _ => Alignment.centerLeft,
+      };
+
+      return GestureDetector(
+        onTap: isSynchronized ? onTap : null,
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: isBackingVocal ? 5.0 : 12.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              if (showTimestamp)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10.0),
+                  child: ValueListenableBuilder(
+                    valueListenable: currentLineNumberNotifier,
+                    builder: (context, value, _) {
+                      return Text(
+                        "${Duration(microseconds: line.startMicros).inMinutes}:${(Duration(microseconds: line.startMicros).inSeconds % 60).toString().padLeft(2, '0')}",
+                        style: TextStyle(
+                          color: isSynchronized && value != lineNumber
+                              ? Colors.white.withValues(alpha: 0.35)
+                              : Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              Expanded(
+                child: ValueListenableBuilder<int?>(
+                  valueListenable: currentLineNumberNotifier,
+                  builder: (context, activeIndex, child) {
+                    final isCurrent = !isSynchronized || activeIndex == lineNumber;
+                    final distance = activeIndex == null ? 1 : (lineNumber - activeIndex).abs();
+                    final targetSigma = (!isSynchronized || isCurrent || !isAutoScrollEnabled)
+                        ? 0.0
+                        : (distance == 1 ? 1.1 : 2.1);
+                    final targetScale = isCurrent ? 1.0 : 0.95;
+
+                    return TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: targetSigma),
+                      duration: const Duration(milliseconds: 380),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, sigma, innerChild) {
+                        Widget styled = AnimatedScale(
+                          scale: targetScale,
+                          alignment: scaleAlignment,
+                          duration: const Duration(milliseconds: 380),
+                          curve: Curves.easeOutCubic,
+                          child: innerChild,
+                        );
+                        if (sigma > 0.02) {
+                          styled = ImageFiltered(
+                            imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                            child: styled,
+                          );
+                        }
+                        return styled;
+                      },
+                      child: child,
+                    );
+                  },
+                  child: lineContent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     final unSyncedStyle = TextStyle(
       color: Theme.of(context).textTheme.bodyLarge!.color,
       fontWeight: FontWeight.normal,
       // Keep text width consistent across the different weights
       letterSpacing: -0.4,
-      fontSize: lyricsFontSizeToSize(ref.watch(finampSettingsProvider.lyricsFontSize)).toDouble(),
+      fontSize: baseFontSize,
     );
     final currentLineStyle = unSyncedStyle;
     final lowlightStyle = unSyncedStyle.copyWith(color: Colors.grey);
@@ -524,6 +656,7 @@ class _LyricLineText extends ConsumerStatefulWidget {
   final TextStyle cueGreyStyle;
   final TextStyle cueFadeStyle;
   final TextStyle cueHighlightStyle;
+  final bool appleMusicStyle;
 
   bool get _useCues => line.cues != null && line.cues!.isNotEmpty;
   bool get _isSynced => line.start != null;
@@ -538,6 +671,7 @@ class _LyricLineText extends ConsumerStatefulWidget {
     required this.unSyncedStyle,
     required this.currentLineStyle,
     required this.cueFadeStyle,
+    this.appleMusicStyle = false,
   });
 
   @override
@@ -600,6 +734,31 @@ class _LyricLineTextState extends ConsumerState<_LyricLineText> {
       final endTime = cue.endMicros ?? nextCue?.startMicros;
       if (endPosition - cue.position <= 0) continue;
 
+      if (widget.appleMusicStyle) {
+        final effectiveEnd = endTime ?? (cue.startMicros + 350000);
+        if (currentMicros >= effectiveEnd) {
+          for (int j = cue.position; j < endPosition; j++) {
+            letterStyles[j] = widget.cueHighlightStyle;
+          }
+        } else if (currentMicros >= cue.startMicros) {
+          final spanMicros = (effectiveEnd - cue.startMicros).clamp(1, 5000000);
+          final progress = ((currentMicros - cue.startMicros) / spanMicros).clamp(0.0, 1.0);
+          final totalLetters = endPosition - cue.position;
+          final exactPos = progress * totalLetters;
+          for (int j = 0; j < totalLetters; j++) {
+            final letterAlpha = (exactPos - j).clamp(0.0, 1.0);
+            if (letterAlpha >= 0.85) {
+              letterStyles[cue.position + j] = widget.cueHighlightStyle;
+            } else if (letterAlpha > 0.15) {
+              letterStyles[cue.position + j] = widget.cueHighlightStyle.copyWith(
+                color: Color.lerp(widget.cueGreyStyle.color, widget.cueHighlightStyle.color, letterAlpha),
+              );
+            }
+          }
+        }
+        continue;
+      }
+
       // Check if this word is currently being sung
       final hasReachedThisCue = currentMicros >= cue.startMicros;
       final hasPassedCue = endTime != null && currentMicros >= endTime;
@@ -611,6 +770,11 @@ class _LyricLineTextState extends ConsumerState<_LyricLineText> {
 
       if (hasReachedThisCue && !hasPassedCue) {
         // This word/segment is currently active - highlight it
+        for (int i = cue.position; i < endPosition; i++) {
+          letterStyles[i] = widget.cueHighlightStyle;
+        }
+      } else if (widget.appleMusicStyle && hasPassedCue) {
+        // In Apple Music style, sung words stay bright white across the line.
         for (int i = cue.position; i < endPosition; i++) {
           letterStyles[i] = widget.cueHighlightStyle;
         }

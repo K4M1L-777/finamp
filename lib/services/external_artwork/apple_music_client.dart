@@ -59,6 +59,25 @@ class AppleMusicClient {
     ];
   }
 
+  Future<List<AppleAlbum>> searchDeezerAlbums(String term) async {
+    final body =
+        jsonDecode(await _getText(Uri.https('api.deezer.com', '/search/album', {'q': term, 'limit': '50'})))
+            as Map<String, dynamic>;
+    final data = (body['data'] as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>();
+    return data.map(AppleAlbum.fromDeezerJson).nonNulls.toList();
+  }
+
+  Future<List<String>> deezerTrackTitles(int albumId) async {
+    final body =
+        jsonDecode(await _getText(Uri.https('api.deezer.com', '/album/$albumId/tracks', {'limit': '200'})))
+            as Map<String, dynamic>;
+    final data = (body['data'] as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>();
+    return [
+      for (final r in data)
+        if (r['title'] is String) r['title'] as String,
+    ];
+  }
+
   Future<String> albumPage(String url) => _getText(Uri.parse(url));
 
   Future<List<HlsVariant>> variants(String masterUrl) async {

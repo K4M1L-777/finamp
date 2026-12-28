@@ -37,6 +37,25 @@ class ExternalArtwork {
   bool get isAnimated => squareVideoPath != null || tallVideoPath != null;
 }
 
+/// Summary of one cached album directory on disk, for cache management.
+class CachedExternalArtwork {
+  const CachedExternalArtwork({
+    required this.directory,
+    required this.title,
+    required this.bytes,
+    this.coverPath,
+    this.isAnimated = false,
+    this.isMiss = false,
+  });
+
+  final Directory directory;
+  final String title;
+  final int bytes;
+  final String? coverPath;
+  final bool isAnimated;
+  final bool isMiss;
+}
+
 /// Looks albums up and keeps the results on disk.
 ///
 /// Every album has its own directory holding `manifest.json` and the files.
@@ -143,6 +162,8 @@ class ExternalArtworkStore {
   /// Albums without animated artwork are asked again now and then, in case it
   /// was added (or the page could not be understood).
   bool _needsMotion(ExternalArtwork artwork, Map<String, dynamic> manifest) {
+    // Animated artworks are fetched from Apple Music only.
+    if (manifest['url'] is! String || (manifest['url'] as String).isEmpty) return false;
     final checked = DateTime.tryParse(manifest['motionChecked'] as String? ?? '');
     if (checked == null) return true;
     return !artwork.isAnimated && DateTime.now().difference(checked) > _motionRetry;
@@ -160,39 +181,84 @@ class ExternalArtworkStore {
     if (local.title.trim().isEmpty || local.artists.isEmpty) return null;
     final plainTitle = parseAlbumTitle(local.title).base;
 
-    // Network errors are thrown, so that they are retried and not remembered as a miss.
-    var results = await _client.searchAlbums('${local.artists.first} $plainTitle', storefront);
-    var candidates = shortlist(local, results);
-    if (candidates.isEmpty) {
-      results = await _client.searchAlbums(plainTitle, storefront);
-      candidates = shortlist(local, results);
-    }
-
-    final tracklists = <int, List<String>>{};
-    // Several releases of the same name: compare track lists to tell them apart.
-    if (candidates.length > 1 || (candidates.isNotEmpty && pickAlbum(local, candidates) == null)) {
-      for (final candidate in candidates.take(6)) {
-        tracklists[candidate.id] = await _client.trackTitles(candidate.id, storefront);
+    Future<AppleAlbum?> searchIn(String store) async {
+      // Network errors are thrown, so that they are retried and not remembered as a miss.
+      var results = await _client.searchAlbums('${local.artists.first} $plainTitle', store);
+      var candidates = shortlist(local, results);
+      if (candidates.isEmpty) {
+        final titleResults = await _client.searchAlbums(plainTitle, store);
+        candidates = shortlist(local, titleResults);
+        if (candidates.isEmpty) {
+          candidates = relaxedShortlist(local, [...results, ...titleResults]);
+        }
       }
+
+      final tracklists = <int, List<String>>{};
+      // Several releases of the same name: compare track lists to tell them apart.
+      if (candidates.length > 1 || (candidates.isNotEmpty && pickAlbum(local, candidates) == null)) {
+        for (final candidate in candidates.take(6)) {
+          tracklists[candidate.id] = await _client.trackTitles(candidate.id, store);
+        }
+      }
+
+      return pickAlbum(local, candidates, tracklists, true);
     }
 
-    final match = pickAlbum(local, candidates, tracklists);
-    if (match == null) {
-      _log.info('No Apple Music match for "${local.title}" by ${local.artists.first}');
+    var match = await searchIn(storefront);
+    if (match == null && storefront.toLowerCase() != 'us') {
+      match = await searchIn('us');
+    }
+
+    if (match != null) {
+      await directory.create(recursive: true);
+      await _client.download([
+        HlsPart(Uri.parse(artworkUrlWithSize(match.artworkUrl, 1500))),
+      ], File(path.join(directory.path, 'system.jpg')));
+      // Apple's mzstatic CDN rejects dimensions above 10000 with HTTP 400.
+      await _client.download([
+        HlsPart(Uri.parse(artworkUrlWithSize(match.artworkUrl, 10000))),
+      ], File(path.join(directory.path, 'cover.jpg')));
+      final manifest = <String, dynamic>{'title': match.title, 'url': match.url, 'source': 'apple'};
+      await _write(directory, manifest);
+      return manifest;
+    }
+
+    // Fallback to Deezer for static covers only when Apple Music has no match.
+    AppleAlbum? deezerMatch;
+    try {
+      var results = await _client.searchDeezerAlbums('${local.artists.first} $plainTitle');
+      var candidates = shortlist(local, results);
+      if (candidates.isEmpty) {
+        final titleResults = await _client.searchDeezerAlbums(plainTitle);
+        candidates = shortlist(local, titleResults);
+        if (candidates.isEmpty) {
+          candidates = relaxedShortlist(local, [...results, ...titleResults]);
+        }
+      }
+      final tracklists = <int, List<String>>{};
+      if (candidates.length > 1 || (candidates.isNotEmpty && pickAlbum(local, candidates) == null)) {
+        for (final candidate in candidates.take(6)) {
+          tracklists[candidate.id] = await _client.deezerTrackTitles(candidate.id);
+        }
+      }
+      deezerMatch = pickAlbum(local, candidates, tracklists, true);
+    } catch (error) {
+      _log.warning('Deezer fallback search failed', error);
+    }
+
+    if (deezerMatch == null) {
+      _log.info('No Apple Music or Deezer match for "${local.title}" by ${local.artists.first}');
       final miss = {'missed': DateTime.now().toIso8601String()};
       await _write(directory, miss);
       return miss;
     }
 
     await directory.create(recursive: true);
-    await _client.download([
-      HlsPart(Uri.parse(artworkUrlWithSize(match.artworkUrl, 1500))),
-    ], File(path.join(directory.path, 'system.jpg')));
-    // Apple's mzstatic CDN rejects dimensions above 10000 with HTTP 400.
-    await _client.download([
-      HlsPart(Uri.parse(artworkUrlWithSize(match.artworkUrl, 10000))),
-    ], File(path.join(directory.path, 'cover.jpg')));
-    final manifest = <String, dynamic>{'title': match.title, 'url': match.url};
+    final coverFile = File(path.join(directory.path, 'cover.jpg'));
+    await _client.download([HlsPart(Uri.parse(deezerMatch.artworkUrl))], coverFile);
+    await coverFile.copy(path.join(directory.path, 'system.jpg'));
+    // Intentionally omit 'url' so animated artworks are only ever fetched from Apple Music.
+    final manifest = <String, dynamic>{'title': deezerMatch.title, 'source': 'deezer'};
     await _write(directory, manifest);
     return manifest;
   }
@@ -261,6 +327,51 @@ class ExternalArtworkStore {
   Future<void> clear() async {
     final root = await _root();
     if (root.existsSync()) await root.delete(recursive: true);
+  }
+
+  Future<List<CachedExternalArtwork>> listCached() async {
+    final root = await _root();
+    if (!root.existsSync()) return const [];
+    final items = <CachedExternalArtwork>[];
+    await for (final entity in root.list(followLinks: false)) {
+      if (entity is! Directory) continue;
+      final manifest = _read(entity);
+      var bytes = 0;
+      await for (final file in entity.list(recursive: true, followLinks: false)) {
+        if (file is File) bytes += await file.length();
+      }
+      final systemCover = File(path.join(entity.path, 'system.jpg'));
+      final fullCover = File(path.join(entity.path, 'cover.jpg'));
+      final coverPath = systemCover.existsSync()
+          ? systemCover.path
+          : (fullCover.existsSync() ? fullCover.path : null);
+      final isAnimated =
+          File(path.join(entity.path, 'square.mp4')).existsSync() ||
+          File(path.join(entity.path, 'tall.mp4')).existsSync();
+      final isMiss = manifest?['missed'] != null;
+      final title = manifest?['title'] as String? ?? path.basename(entity.path);
+      items.add(
+        CachedExternalArtwork(
+          directory: entity,
+          title: title,
+          bytes: bytes,
+          coverPath: coverPath,
+          isAnimated: isAnimated,
+          isMiss: isMiss,
+        ),
+      );
+    }
+    items.sort((a, b) {
+      if (a.isMiss != b.isMiss) return a.isMiss ? 1 : -1;
+      return b.bytes.compareTo(a.bytes);
+    });
+    return items;
+  }
+
+  Future<void> deleteEntries(Iterable<Directory> directories) async {
+    for (final dir in directories) {
+      if (dir.existsSync()) await dir.delete(recursive: true);
+    }
   }
 
   Future<int> size() async {

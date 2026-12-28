@@ -70,13 +70,33 @@ class AppleAlbum {
       year: released is String && released.length >= 4 ? int.tryParse(released.substring(0, 4)) : null,
     );
   }
+
+  static AppleAlbum? fromDeezerJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final title = json['title'];
+    final artistObj = json['artist'];
+    final artist = artistObj is Map<String, dynamic> ? artistObj['name'] : null;
+    final artwork = json['cover_xl'] ?? json['cover_big'] ?? json['cover_medium'];
+    if (id is! int || title is! String || artist is! String || artwork is! String || artwork.isEmpty) {
+      return null;
+    }
+    return AppleAlbum(
+      id: id,
+      title: title,
+      artist: artist,
+      url: '',
+      artworkUrl: artwork,
+      trackCount: json['nb_tracks'] is int ? json['nb_tracks'] as int : null,
+    );
+  }
 }
 
 final _nonWord = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 final _bracketGroup = RegExp(r'[\(\[]([^\(\)\[\]]*)[\)\]]');
 const _keywords =
     r'deluxe|edition|version|expanded|remaster(?:ed)?|anniversary|bonus|complete|collector.?s|platinum|special|'
-    r'reissue|extended|live|acoustic|instrumental|demos?|remix(?:es|ed)?|unplugged';
+    r'reissue|extended|live|acoustic|instrumental|demos?|remix(?:es|ed)?|unplugged|explicit|clean|standard|'
+    r'legacy|tour|exclusive|international|digital|ost|soundtrack';
 final _editionKeyword = RegExp('\\b(?:$_keywords)\\b', caseSensitive: false);
 final _dashSuffix = RegExp(
   '(?:\\s+[-–—]\\s+|:\\s+)([^-–—:\\(\\)\\[\\]]*\\b(?:$_keywords)\\b[^-–—:\\(\\)\\[\\]]*)\$',
@@ -161,17 +181,32 @@ final _artistSeparator = RegExp(
   caseSensitive: false,
 );
 
-bool artistMatches(List<String> localArtists, String appleArtist) {
+bool _singleArtistMatches(String localArtist, String appleArtist) {
   final full = normalizeText(appleArtist);
+  final fullCompact = full.replaceAll(' ', '');
   final parts = appleArtist.split(_artistSeparator).map(normalizeText).where((p) => p.isNotEmpty).toSet();
-  for (final artist in localArtists) {
-    final local = normalizeText(artist);
-    if (local.isEmpty) continue;
-    if (local == full || parts.contains(local)) return true;
-    final localParts = artist.split(_artistSeparator).map(normalizeText).where((p) => p.isNotEmpty);
-    if (localParts.contains(full)) return true;
+  final compactParts = parts.map((p) => p.replaceAll(' ', '')).toSet();
+  final local = normalizeText(localArtist);
+  if (local.isEmpty) return false;
+  final localCompact = local.replaceAll(' ', '');
+  if (local == full || localCompact == fullCompact || parts.contains(local) || compactParts.contains(localCompact)) {
+    return true;
   }
-  return false;
+  final localParts = localArtist.split(_artistSeparator).map(normalizeText).where((p) => p.isNotEmpty);
+  return localParts.any((p) => p == full || p.replaceAll(' ', '') == fullCompact);
+}
+
+bool artistMatches(List<String> localArtists, String appleArtist) =>
+    localArtists.any((artist) => _singleArtistMatches(artist, appleArtist));
+
+double _artistScore(List<String> localArtists, String appleArtist) {
+  if (localArtists.isEmpty) return 0;
+  final primary = normalizeText(localArtists.first);
+  final apple = normalizeText(appleArtist);
+  if (primary.isNotEmpty && primary == apple) return 150;
+  if (_singleArtistMatches(localArtists.first, appleArtist)) return 80;
+  if (artistMatches(localArtists, appleArtist)) return 30;
+  return 0;
 }
 
 /// Albums whose plain title and artist fit. Editions are decided by [pickAlbum].
@@ -196,11 +231,49 @@ double _coverage(Set<String> local, List<String> remote) {
   return local.where(names.contains).length / local.length;
 }
 
+String _looseTitle(String title) {
+  var t = parseAlbumTitle(title).base;
+  t = t.replaceFirst(RegExp(r'^(?:the|a|an)\s+'), '');
+  t = t.replaceAll(RegExp(r'\b(?:disc|cd|vol|volume|part|pt)\s*\d+\b'), '').trim();
+  return t.replaceAll(' ', '');
+}
+
+bool _looseTitleMatches(String a, String b) {
+  if (a.isEmpty || b.isEmpty) return false;
+  if (a == b) return true;
+  final shorter = a.length <= b.length ? a : b;
+  final longer = a.length <= b.length ? b : a;
+  return shorter.length >= 4 && longer.startsWith(shorter);
+}
+
+/// Relaxed fallback shortlist when [shortlist] finds no exact title/artist match.
+List<AppleAlbum> relaxedShortlist(LocalAlbum local, Iterable<AppleAlbum> results) {
+  final wanted = _looseTitle(local.title);
+  final isLocalCompilation = local.artists.any((a) {
+    final n = normalizeText(a);
+    return n == 'various artists' || n == 'various' || n == 'va';
+  });
+  final seen = <int>{};
+  return [
+    for (final album in results)
+      if (_looseTitleMatches(_looseTitle(album.title), wanted) &&
+          (artistMatches(local.artists, album.artist) ||
+              (isLocalCompilation && normalizeText(album.artist) == 'various artists')) &&
+          seen.add(album.id))
+        album,
+  ];
+}
+
 /// Chooses the release that corresponds to [local], or null when unsure.
 ///
 /// [tracklists] maps [AppleAlbum.id] to that release's track titles. It may be
 /// empty, in which case only titles, track counts and years are compared.
-AppleAlbum? pickAlbum(LocalAlbum local, List<AppleAlbum> candidates, [Map<int, List<String>> tracklists = const {}]) {
+AppleAlbum? pickAlbum(
+  LocalAlbum local,
+  List<AppleAlbum> candidates, [
+  Map<int, List<String>> tracklists = const {},
+  bool allowEditionFallback = false,
+]) {
   if (candidates.isEmpty) return null;
   final wanted = parseAlbumTitle(local.title);
   final localTracks = local.trackTitles.map(normalizeTrackTitle).where((t) => t.isNotEmpty).toSet();
@@ -232,11 +305,18 @@ AppleAlbum? pickAlbum(LocalAlbum local, List<AppleAlbum> candidates, [Map<int, L
   }
   // A track list which barely overlaps means this is some other release.
   pool = pool.where((a) => (coverage(a) ?? 1) >= 0.5).toList();
+  if (pool.isEmpty && allowEditionFallback) {
+    // Allow another edition only if the artist actually matches and tracks aren't
+    // completely unrelated.
+    pool = candidates
+        .where((a) => artistMatches(local.artists, a.artist) && (coverage(a) ?? 1) >= 0.3)
+        .toList();
+  }
   if (pool.isEmpty) return null;
 
   double score(AppleAlbum a) {
     final parsed = parseAlbumTitle(a.title);
-    var value = (coverage(a) ?? 0) * 1000;
+    var value = (coverage(a) ?? 0) * 1000 + _artistScore(local.artists, a.artist);
     if (sameEdition(a)) value += 200;
     if (parsed.editions.contains('remaster') == wanted.editions.contains('remaster')) value += 5;
     final count = a.trackCount;

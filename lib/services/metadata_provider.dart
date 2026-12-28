@@ -9,8 +9,11 @@ import '../models/jellyfin_models.dart';
 import 'downloads_service.dart';
 import 'finamp_settings_helper.dart';
 import 'jellyfin_api_helper.dart';
+import 'lyrics/external_lyrics_service.dart';
+import 'lyrics/lyrics_sources_settings.dart';
 
 final metadataProviderLogger = Logger("MetadataProvider");
+final _externalLyricsService = ExternalLyricsService();
 
 /// A storage container for metadata about a track.  The codec information will reflect
 /// the downloaded file if appropriate, even for transcoded downloads.  Online
@@ -40,7 +43,7 @@ class MetadataProvider {
 
   MediaSourceInfo get mediaSourceInfo => playbackInfo.mediaSources!.first;
 
-  bool get hasLyrics => mediaSourceInfo.mediaStreams.any((e) => e.type == "Lyric");
+  bool get hasLyrics => lyrics != null || mediaSourceInfo.mediaStreams.any((e) => e.type == "Lyric");
 }
 
 final AutoDisposeFutureProviderFamily<MetadataProvider?, BaseItemDto> metadataProvider = FutureProvider.autoDispose
@@ -225,29 +228,64 @@ final AutoDisposeFutureProviderFamily<MetadataProvider?, BaseItemDto> metadataPr
         metadata.qualifiesForPlaybackSpeedControl = true;
       }
 
-      if (metadata.hasLyrics) {
-        //!!! only use offline metadata if the app is in offline mode
-        // Finamp should always use the server metadata when online, if possible
-        if (ref.watch(finampSettingsProvider.isOffline)) {
-          DownloadedLyrics? downloadedLyrics;
-          downloadedLyrics = await downloadsService.getLyricsDownload(baseItem: item);
-          if (downloadedLyrics != null) {
-            metadata.lyrics = downloadedLyrics.lyricDto;
-            metadataProviderLogger.fine("Got offline lyrics for '${item.name}'");
-          } else {
-            metadataProviderLogger.fine("No offline lyrics for '${item.name}'");
-          }
-        } else {
-          metadataProviderLogger.fine("Fetching lyrics for '${item.name}' (${item.id})");
-          try {
-            final lyrics = await jellyfinApiHelper.getLyrics(itemId: item.id);
-            metadata.lyrics = lyrics;
-          } catch (e) {
-            metadataProviderLogger.warning(
-              "Failed to fetch lyrics for '${item.name}' (${item.id}). Metadata might be stale",
-              e,
-            );
-          }
+      final lyricsSettings = ref.watch(lyricsSourcesSettingsProvider);
+      final isOffline = ref.watch(finampSettingsProvider.isOffline);
+      final hasEmbeddedOrServerLyrics = metadata.mediaSourceInfo.mediaStreams.any((e) => e.type == "Lyric");
+      final trackTitle = item.name ?? '';
+      final trackArtist = item.artists?.firstOrNull ?? item.albumArtist ?? '';
+      final durationSeconds = metadata.mediaSourceInfo.runTimeTicks != null
+          ? metadata.mediaSourceInfo.runTimeTicks! ~/ 10000000
+          : null;
+
+      for (final source in lyricsSettings.sources) {
+        if (!source.enabled) continue;
+        LyricDto? found;
+        switch (source.type) {
+          case LyricsSourceType.imported:
+            if (isOffline) {
+              if (hasEmbeddedOrServerLyrics) {
+                final downloadedLyrics = await downloadsService.getLyricsDownload(baseItem: item);
+                found = downloadedLyrics?.lyricDto;
+              }
+            } else if (hasEmbeddedOrServerLyrics) {
+              try {
+                found = await jellyfinApiHelper.getLyrics(itemId: item.id);
+              } catch (e) {
+                metadataProviderLogger.warning(
+                  "Failed to fetch lyrics for '${item.name}' (${item.id}). Metadata might be stale",
+                  e,
+                );
+              }
+            }
+          case LyricsSourceType.biniLyrics:
+            if (!isOffline) {
+              found = await _externalLyricsService.fetchBiniLyrics(
+                title: trackTitle,
+                artist: trackArtist,
+                durationSeconds: durationSeconds,
+              );
+            }
+          case LyricsSourceType.spicyLyrics:
+            if (!isOffline) {
+              found = await _externalLyricsService.fetchSpicyLyrics(
+                title: trackTitle,
+                artist: trackArtist,
+                apiKey: lyricsSettings.spicyLyricsApiKey,
+                durationSeconds: durationSeconds,
+              );
+            }
+          case LyricsSourceType.genius:
+            if (!isOffline) {
+              found = await _externalLyricsService.fetchGeniusLyrics(
+                title: trackTitle,
+                artist: trackArtist,
+                apiKey: lyricsSettings.geniusApiKey,
+              );
+            }
+        }
+        if (found != null && (found.lyrics?.isNotEmpty ?? false)) {
+          metadata.lyrics = found;
+          break;
         }
       }
 
