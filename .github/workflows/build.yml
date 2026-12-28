@@ -195,6 +195,19 @@ jobs:
 
     - run: flutter build ios --release --no-pub --no-codesign
 
+    - name: Package unsigned IPA
+      run: |
+        mkdir -p build/ios/ipa/Payload
+        cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+        cd build/ios/ipa
+        zip -r Finamp-unsigned.ipa Payload
+
+    - name: Upload IPA
+      uses: actions/upload-artifact@v4
+      with:
+        name: finamp-ios-ipa
+        path: build/ios/ipa/Finamp-unsigned.ipa
+
     - name: Start simulator
       if: *do_integration
       uses: futureware-tech/simulator-action@v5
