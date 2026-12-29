@@ -139,11 +139,12 @@ Future<void> main(List<String> args, {bool integrationTesting = false, bool logi
 
   try {
     startTime = DateTime.now();
-    // video_player has no desktop implementation of its own on these two.
-    if (Platform.isWindows || Platform.isLinux) {
+    // video_player has no implementation of its own on Windows and Linux. On
+    // Android fvp replaces ExoPlayer, which stalls when looping the artwork.
+    if (Platform.isWindows || Platform.isLinux || Platform.isAndroid) {
       fvp.registerWith(
         options: {
-          'platforms': ['windows', 'linux'],
+          'platforms': ['windows', 'linux', 'android'],
         },
       );
     }
