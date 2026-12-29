@@ -34,10 +34,15 @@ class AnimatedArtworkVideo extends ConsumerStatefulWidget {
 }
 
 class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> with WidgetsBindingObserver {
-  VideoPlayerController? _controller;
+  final List<VideoPlayerController?> _controllers = [null, null];
+  int _activeIndex = 0;
+  bool _swapping = false;
   Timer? _resumeTimer;
   bool _visible = true;
   bool _resumed = true;
+
+  VideoPlayerController? get _activeController => _controllers[_activeIndex];
+  bool get _useDualLoop => Platform.isAndroid;
 
   @override
   void initState() {
@@ -48,20 +53,25 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
     unawaited(_open());
   }
 
-  Future<void> _open() async {
+  Future<VideoPlayerController> _createInitializedController({required bool looping}) async {
     final controller = VideoPlayerController.file(
       File(widget.path),
       // On Android, do not take audio focus away from the music. On iOS this
       // option must stay unset: a mixing session loses the lock screen controls.
       videoPlayerOptions: Platform.isAndroid ? VideoPlayerOptions(mixWithOthers: true) : null,
     );
+    await controller.initialize();
+    await controller.setVolume(0);
+    await controller.setLooping(looping);
+    return controller;
+  }
+
+  Future<void> _open() async {
+    VideoPlayerController primary;
     try {
-      await controller.initialize();
-      await controller.setVolume(0);
-      await controller.setLooping(true);
+      primary = await _createInitializedController(looping: !_useDualLoop);
     } catch (error, stackTrace) {
       _log.warning('Cannot play animated artwork', error, stackTrace);
-      await controller.dispose();
       // Usually a resolution this decoder cannot handle: fetch a smaller one.
       if (mounted && File(widget.path).existsSync()) {
         final container = ProviderScope.containerOf(context, listen: false);
@@ -71,33 +81,89 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
       return;
     }
     if (!mounted) {
-      await controller.dispose();
+      await primary.dispose();
       return;
     }
-    controller.addListener(_onControllerUpdate);
-    setState(() => _controller = controller);
+    primary.addListener(_onControllerUpdate);
+    _controllers[0] = primary;
+    setState(() {});
     _updatePlayback();
     widget.onReady?.call();
+
+    if (_useDualLoop && primary.value.duration > const Duration(milliseconds: 600)) {
+      try {
+        final secondary = await _createInitializedController(looping: false);
+        if (!mounted) {
+          await secondary.dispose();
+          return;
+        }
+        secondary.addListener(_onControllerUpdate);
+        _controllers[1] = secondary;
+        if (mounted) setState(() {});
+      } catch (error) {
+        _log.fine('Secondary loop controller unavailable, falling back to single loop', error);
+        await primary.setLooping(true);
+      }
+    } else if (_useDualLoop) {
+      await primary.setLooping(true);
+    }
+  }
+
+  void _swapToStandby() {
+    if (_swapping) return;
+    final current = _controllers[_activeIndex];
+    final nextIndex = 1 - _activeIndex;
+    final next = _controllers[nextIndex];
+    if (current == null || next == null || !next.value.isInitialized) return;
+
+    _swapping = true;
+    unawaited(next.play());
+    setState(() {
+      _activeIndex = nextIndex;
+    });
+
+    Future<void>.delayed(const Duration(milliseconds: 80), () async {
+      try {
+        if (!mounted) return;
+        await current.pause();
+        await current.seekTo(Duration.zero);
+      } finally {
+        _swapping = false;
+      }
+    });
   }
 
   void _onControllerUpdate() {
-    final controller = _controller;
+    final controller = _activeController;
     if (controller == null || !mounted) return;
     if (controller.value.hasError) {
       _log.warning('Animated artwork playback error: ${controller.value.errorDescription}');
       return;
     }
+
     final shouldPlay = _visible && _resumed && controller.value.isInitialized;
-    if (!shouldPlay || controller.value.isPlaying || controller.value.isBuffering) {
+    if (!shouldPlay) return;
+
+    if (_useDualLoop && _controllers[1] != null && !_swapping) {
+      final duration = controller.value.duration;
+      final position = controller.value.position;
+      if (duration > Duration.zero &&
+          (controller.value.isCompleted || position >= duration - const Duration(milliseconds: 120))) {
+        _swapToStandby();
+        return;
+      }
+    }
+
+    if (controller.value.isPlaying || controller.value.isBuffering) {
       _resumeTimer?.cancel();
       _resumeTimer = null;
       return;
     }
-    // Wait briefly so native ExoPlayer looping (REPEAT_MODE_ONE) can wrap
-    // around cleanly without being interrupted by an extra play() call.
+    // Wait briefly so native looping can wrap around cleanly without being
+    // interrupted by an extra play() call.
     _resumeTimer ??= Timer(const Duration(milliseconds: 250), () {
       _resumeTimer = null;
-      final current = _controller;
+      final current = _activeController;
       if (!mounted || current == null) return;
       if (_visible && _resumed && current.value.isInitialized && !current.value.isPlaying && !current.value.isBuffering) {
         unawaited(current.play());
@@ -106,7 +172,7 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
   }
 
   void _updatePlayback() {
-    final controller = _controller;
+    final controller = _activeController;
     if (controller == null || !controller.value.isInitialized) return;
     final shouldPlay = _visible && _resumed;
     if (shouldPlay && !controller.value.isPlaying) {
@@ -138,21 +204,45 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
     WidgetsBinding.instance.removeObserver(this);
     _resumeTimer?.cancel();
     _resumeTimer = null;
-    final controller = _controller;
-    _controller = null;
-    controller?.removeListener(_onControllerUpdate);
-    unawaited(controller?.dispose());
+    for (var i = 0; i < _controllers.length; i++) {
+      final controller = _controllers[i];
+      _controllers[i] = null;
+      controller?.removeListener(_onControllerUpdate);
+      unawaited(controller?.dispose());
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    if (controller == null || controller.value.size.isEmpty) {
+    final active = _activeController;
+    if (active == null || active.value.size.isEmpty) {
       return const SizedBox.shrink();
     }
-    final videoSize = controller.value.size;
+    final videoSize = active.value.size;
     final videoAspect = videoSize.width / videoSize.height;
+
+    Widget buildPlayerSurface(VideoPlayerController controller) => FittedBox(
+      fit: BoxFit.cover,
+      child: SizedBox(
+        width: videoSize.width,
+        height: videoSize.height,
+        child: RepaintBoundary(child: VideoPlayer(controller)),
+      ),
+    );
+
+    final standbyIndex = 1 - _activeIndex;
+    final standby = _controllers[standbyIndex];
+    final video = (standby != null && standby.value.isInitialized)
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              // Keep standby surface underneath so frame 0 is pre-decoded and ready.
+              Positioned.fill(child: buildPlayerSurface(standby)),
+              Positioned.fill(child: buildPlayerSurface(active)),
+            ],
+          )
+        : buildPlayerSurface(active);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -160,15 +250,6 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
         final maxHeight = constraints.maxHeight;
         if (maxWidth <= 0 || maxHeight <= 0) return const SizedBox.shrink();
         final containerAspect = maxWidth / maxHeight;
-
-        final video = FittedBox(
-          fit: BoxFit.cover,
-          child: SizedBox(
-            width: videoSize.width,
-            height: videoSize.height,
-            child: RepaintBoundary(child: VideoPlayer(controller)),
-          ),
-        );
 
         if (!widget.adaptive) {
           return ClipRect(child: video);

@@ -3756,5 +3756,10 @@
   "externalArtworkCurrentMatch": "Dopasowane wydanie bieżącego albumu",
   "externalArtworkNoMatch": "Brak dopasowania",
   "externalArtworkClearCache": "Usuń pobrane okładki",
-  "externalArtworkManage": "Zarządzaj"
+  "externalArtworkManage": "Zarządzaj",
+  "externalArtworkDownloadNetworkTitle": "Pobieranie zewnętrznych i animowanych okładek",
+  "externalArtworkDownloadNetworkSubtitle": "Wybierz, przez jakie połączenie sieciowe pobierać zewnętrzne okładki i animacje",
+  "networkWifiOnly": "Tylko Wi-Fi",
+  "networkCellularOnly": "Tylko dane komórkowe",
+  "networkWifiAndCellular": "Wi-Fi i dane komórkowe"
 }

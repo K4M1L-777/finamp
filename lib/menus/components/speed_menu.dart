@@ -165,203 +165,219 @@ class _SpeedMenuState extends State<SpeedMenu> {
       ),
       margin: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 10.0),
       padding: const EdgeInsets.only(top: 10.0, bottom: 6.0),
-      child: Consumer(
-        builder: (BuildContext builder, ref, _) {
-          _textController.text = ref.watch(finampSettingsProvider.playbackSpeed).toString();
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                child: PresetChips(
-                  type: PresetTypes.speed,
-                  mainColour: widget.iconColor,
-                  values: presets,
-                  defaultValue: 1.0,
-                  prefix: "x",
-                  showAsDouble: true,
-                  activeValue: ref.watch(finampSettingsProvider.playbackSpeed),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 4.0, left: 12.0, right: 12.0, bottom: 2.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: Icon(TablerIcons.minus, color: widget.iconColor),
-                      onPressed: () {
-                        final currentSpeed = FinampSettingsHelper.finampSettings.playbackSpeed;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 340;
+          final hPad = isCompact ? 6.0 : 10.0;
+          final iconBox = isCompact ? 30.0 : 36.0;
+          final fieldWidth = isCompact ? 46.0 : 54.0;
+          final gap = isCompact ? 4.0 : 6.0;
 
-                        if (currentSpeed > speedSliderMin) {
-                          FeedbackHelper.feedback(FeedbackType.selection);
-                          _queueService.playbackSpeed = max(
-                            speedSliderMin,
-                            double.parse((currentSpeed - speedButtonStep).toStringAsFixed(2)),
-                          );
-                          setState(() {});
-                        } else {
-                          FeedbackHelper.feedback(FeedbackType.error);
-                        }
-                      },
-                      visualDensity: VisualDensity(horizontal: -4, vertical: -4),
-                      tooltip: AppLocalizations.of(context)!.playbackSpeedDecreaseLabel,
+          return Consumer(
+            builder: (BuildContext builder, ref, _) {
+              _textController.text = ref.watch(finampSettingsProvider.playbackSpeed).toString();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: hPad),
+                    child: PresetChips(
+                      type: PresetTypes.speed,
+                      mainColour: widget.iconColor,
+                      values: presets,
+                      defaultValue: 1.0,
+                      prefix: "x",
+                      showAsDouble: true,
+                      activeValue: ref.watch(finampSettingsProvider.playbackSpeed),
                     ),
-                    Expanded(
-                      child: SpeedSlider(iconColor: widget.iconColor, saveSpeedInput: saveSpeedInput),
-                    ),
-                    IconButton(
-                      icon: Icon(TablerIcons.plus, color: widget.iconColor),
-                      onPressed: () {
-                        final currentSpeed = FinampSettingsHelper.finampSettings.playbackSpeed;
+                  ),
+                  Padding(
+                    padding: EdgeInsets.only(top: 4.0, left: hPad, right: hPad, bottom: 2.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          icon: Icon(TablerIcons.minus, color: widget.iconColor),
+                          padding: EdgeInsets.zero,
+                          constraints: BoxConstraints(minWidth: iconBox, minHeight: iconBox),
+                          onPressed: () {
+                            final currentSpeed = FinampSettingsHelper.finampSettings.playbackSpeed;
 
-                        if (currentSpeed < speedSliderMax) {
-                          FeedbackHelper.feedback(FeedbackType.selection);
-                          _queueService.playbackSpeed = min(
-                            speedSliderMax,
-                            double.parse((currentSpeed + speedButtonStep).toStringAsFixed(2)),
-                          );
-                          setState(() {});
-                        } else {
-                          FeedbackHelper.feedback(FeedbackType.error);
-                        }
-                      },
-                      visualDensity: VisualDensity(horizontal: -4, vertical: -4),
-                      tooltip: AppLocalizations.of(context)!.playbackSpeedIncreaseLabel,
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 60,
-                      height: 32,
-                      child: TextFormField(
-                        controller: _textController,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                          filled: true,
-                          fillColor: widget.iconColor.withValues(alpha: 0.08),
+                            if (currentSpeed > speedSliderMin) {
+                              FeedbackHelper.feedback(FeedbackType.selection);
+                              _queueService.playbackSpeed = max(
+                                speedSliderMin,
+                                double.parse((currentSpeed - speedButtonStep).toStringAsFixed(2)),
+                              );
+                              setState(() {});
+                            } else {
+                              FeedbackHelper.feedback(FeedbackType.error);
+                            }
+                          },
+                          visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                          tooltip: AppLocalizations.of(context)!.playbackSpeedDecreaseLabel,
                         ),
-                        keyboardType: TextInputType.numberWithOptions(decimal: true),
-                        onFieldSubmitted: (val) {
-                          final parsed = double.tryParse(val);
-                          if (parsed != null && parsed >= speedSliderMin && parsed <= speedSliderMax) {
-                            saveSpeedInput(parsed);
-                          } else {
-                            refreshInputText();
-                          }
-                        },
-                        onChanged: (val) {
-                          final parsed = double.tryParse(val);
-                          if (parsed != null && parsed >= speedSliderMin && parsed <= speedSliderMax) {
-                            saveSpeedInput(parsed);
-                          }
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 16.0, right: 8.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Center(
-                      child: GestureDetector(
-                        onTap: () {
-                          updatePitchSyncing(!FinampSettingsHelper.finampSettings.syncPlaybackSpeedAndPitch);
-                        },
-                        child: IntrinsicWidth(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  AppLocalizations.of(context)!.syncPlaybackSpeedAndPitchLabel,
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                  overflow: TextOverflow.visible,
-                                ),
+                        Expanded(
+                          child: SpeedSlider(iconColor: widget.iconColor, saveSpeedInput: saveSpeedInput),
+                        ),
+                        IconButton(
+                          icon: Icon(TablerIcons.plus, color: widget.iconColor),
+                          padding: EdgeInsets.zero,
+                          constraints: BoxConstraints(minWidth: iconBox, minHeight: iconBox),
+                          onPressed: () {
+                            final currentSpeed = FinampSettingsHelper.finampSettings.playbackSpeed;
+
+                            if (currentSpeed < speedSliderMax) {
+                              FeedbackHelper.feedback(FeedbackType.selection);
+                              _queueService.playbackSpeed = min(
+                                speedSliderMax,
+                                double.parse((currentSpeed + speedButtonStep).toStringAsFixed(2)),
+                              );
+                              setState(() {});
+                            } else {
+                              FeedbackHelper.feedback(FeedbackType.error);
+                            }
+                          },
+                          visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                          tooltip: AppLocalizations.of(context)!.playbackSpeedIncreaseLabel,
+                        ),
+                        SizedBox(width: gap),
+                        SizedBox(
+                          width: fieldWidth,
+                          height: 32,
+                          child: TextFormField(
+                            controller: _textController,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide.none,
                               ),
-                              Checkbox.adaptive(
-                                value: ref.watch(finampSettingsProvider.syncPlaybackSpeedAndPitch),
-                                onChanged: (val) {
-                                  updatePitchSyncing(val ?? false);
-                                },
-                                visualDensity: VisualDensity.compact,
-                              ),
-                            ],
+                              filled: true,
+                              fillColor: widget.iconColor.withValues(alpha: 0.08),
+                            ),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            onFieldSubmitted: (val) {
+                              final parsed = double.tryParse(val);
+                              if (parsed != null && parsed >= speedSliderMin && parsed <= speedSliderMax) {
+                                saveSpeedInput(parsed);
+                              } else {
+                                refreshInputText();
+                              }
+                            },
+                            onChanged: (val) {
+                              final parsed = double.tryParse(val);
+                              if (parsed != null && parsed >= speedSliderMin && parsed <= speedSliderMax) {
+                                saveSpeedInput(parsed);
+                              }
+                            },
                           ),
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
-                child: Row(
-                  children: [
-                    Text('Pitch', style: Theme.of(context).textTheme.bodyMedium),
-                    Expanded(
-                      child: Slider(
-                        min: 0.5,
-                        max: 1.5,
-                        divisions: 20,
-                        value: _queueService.playbackPitch.clamp(0.5, 1.5),
-                        label: '${_queueService.playbackPitch.toStringAsFixed(2)}x',
-                        onChanged: ref.watch(finampSettingsProvider.syncPlaybackSpeedAndPitch)
-                            ? null
-                            : (value) => savePitch(value),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: ref.watch(finampSettingsProvider.syncPlaybackSpeedAndPitch)
-                          ? null
-                          : () => savePitch(1.0),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(44, 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: Text('${_queueService.playbackPitch.toStringAsFixed(2)}x'),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 4.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Reverb', style: Theme.of(context).textTheme.bodyMedium),
-                    DropdownButton<int>(
-                      value: _queueService.reverbPreset,
-                      isDense: true,
-                      items: const [
-                        DropdownMenuItem(value: 0, child: Text('Off')),
-                        DropdownMenuItem(value: 1, child: Text('Small Room')),
-                        DropdownMenuItem(value: 2, child: Text('Medium Room')),
-                        DropdownMenuItem(value: 3, child: Text('Large Room')),
-                        DropdownMenuItem(value: 4, child: Text('Medium Hall')),
-                        DropdownMenuItem(value: 5, child: Text('Large Hall')),
-                        DropdownMenuItem(value: 6, child: Text('Plate')),
                       ],
-                      onChanged: (preset) {
-                        if (preset == null) return;
-                        setState(() {
-                          _queueService.reverbPreset = preset;
-                        });
-                      },
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: hPad),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: GestureDetector(
+                            onTap: () {
+                              updatePitchSyncing(!FinampSettingsHelper.finampSettings.syncPlaybackSpeedAndPitch);
+                            },
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    AppLocalizations.of(context)!.syncPlaybackSpeedAndPitchLabel,
+                                    style: Theme.of(context).textTheme.bodyMedium,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Checkbox.adaptive(
+                                  value: ref.watch(finampSettingsProvider.syncPlaybackSpeedAndPitch),
+                                  onChanged: (val) {
+                                    updatePitchSyncing(val ?? false);
+                                  },
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 2.0),
+                    child: Row(
+                      children: [
+                        Text('Pitch', style: Theme.of(context).textTheme.bodyMedium),
+                        SizedBox(width: gap),
+                        Expanded(
+                          child: Slider(
+                            padding: EdgeInsets.zero,
+                            min: 0.5,
+                            max: 1.5,
+                            divisions: 20,
+                            value: _queueService.playbackPitch.clamp(0.5, 1.5),
+                            label: '${_queueService.playbackPitch.toStringAsFixed(2)}x',
+                            onChanged: ref.watch(finampSettingsProvider.syncPlaybackSpeedAndPitch)
+                                ? null
+                                : (value) => savePitch(value),
+                          ),
+                        ),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: TextButton(
+                            onPressed: ref.watch(finampSettingsProvider.syncPlaybackSpeedAndPitch)
+                                ? null
+                                : () => savePitch(1.0),
+                            style: TextButton.styleFrom(
+                              minimumSize: Size(isCompact ? 36 : 40, 32),
+                              padding: EdgeInsets.symmetric(horizontal: isCompact ? 4 : 6),
+                            ),
+                            child: Text('${_queueService.playbackPitch.toStringAsFixed(2)}x'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(hPad, 0.0, hPad, 4.0),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text('Reverb', style: Theme.of(context).textTheme.bodyMedium)),
+                        DropdownButton<int>(
+                          value: _queueService.reverbPreset,
+                          isDense: true,
+                          items: const [
+                            DropdownMenuItem(value: 0, child: Text('Off')),
+                            DropdownMenuItem(value: 1, child: Text('Small Room')),
+                            DropdownMenuItem(value: 2, child: Text('Medium Room')),
+                            DropdownMenuItem(value: 3, child: Text('Large Room')),
+                            DropdownMenuItem(value: 4, child: Text('Medium Hall')),
+                            DropdownMenuItem(value: 5, child: Text('Large Hall')),
+                            DropdownMenuItem(value: 6, child: Text('Plate')),
+                          ],
+                          onChanged: (preset) {
+                            if (preset == null) return;
+                            setState(() {
+                              _queueService.reverbPreset = preset;
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           );
         },
       ),

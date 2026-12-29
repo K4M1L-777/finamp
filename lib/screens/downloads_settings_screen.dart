@@ -122,25 +122,29 @@ class RequireWifiSwitch extends ConsumerWidget {
 class ExternalArtworkNetworkSelector extends ConsumerWidget {
   const ExternalArtworkNetworkSelector({super.key});
 
-  String _label(ExternalArtworkDownloadNetwork mode) => switch (mode) {
-    ExternalArtworkDownloadNetwork.wifiOnly => 'Wi-Fi only',
-    ExternalArtworkDownloadNetwork.cellularOnly => 'Cellular only',
-    ExternalArtworkDownloadNetwork.wifiAndCellular => 'Wi-Fi & Cellular',
-  };
+  String _label(BuildContext context, ExternalArtworkDownloadNetwork mode) {
+    final l10n = AppLocalizations.of(context)!;
+    return switch (mode) {
+      ExternalArtworkDownloadNetwork.wifiOnly => l10n.networkWifiOnly,
+      ExternalArtworkDownloadNetwork.cellularOnly => l10n.networkCellularOnly,
+      ExternalArtworkDownloadNetwork.wifiAndCellular => l10n.networkWifiAndCellular,
+    };
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(externalArtworkSettingsProvider);
     final notifier = ref.read(externalArtworkSettingsProvider.notifier);
+    final l10n = AppLocalizations.of(context)!;
 
     return ListTile(
-      title: const Text('External & animated artwork downloads'),
-      subtitle: const Text('Choose which network connection can download external covers and videos'),
+      title: Text(l10n.externalArtworkDownloadNetworkTitle),
+      subtitle: Text(l10n.externalArtworkDownloadNetworkSubtitle),
       trailing: DropdownButton<ExternalArtworkDownloadNetwork>(
         value: settings.downloadNetwork,
         items: [
           for (final mode in ExternalArtworkDownloadNetwork.values)
-            DropdownMenuItem(value: mode, child: Text(_label(mode))),
+            DropdownMenuItem(value: mode, child: Text(_label(context, mode))),
         ],
         onChanged: (mode) {
           if (mode != null) {

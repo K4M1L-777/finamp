@@ -3968,5 +3968,10 @@
   "externalArtworkCurrentMatch": "Matched release for the current album",
   "externalArtworkNoMatch": "No match",
   "externalArtworkClearCache": "Delete downloaded artworks",
-  "externalArtworkManage": "Manage"
+  "externalArtworkManage": "Manage",
+  "externalArtworkDownloadNetworkTitle": "External & animated artwork downloads",
+  "externalArtworkDownloadNetworkSubtitle": "Choose which network connection can download external covers and videos",
+  "networkWifiOnly": "Wi-Fi only",
+  "networkCellularOnly": "Cellular only",
+  "networkWifiAndCellular": "Wi-Fi & Cellular"
 }
