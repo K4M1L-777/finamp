@@ -186,10 +186,7 @@ class LyricsSourcesSection extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Text(
-            'Lyrics sources (asked in order)',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          child: Text('Lyrics sources (asked in order)', style: Theme.of(context).textTheme.titleMedium),
         ),
         ReorderableListView.builder(
           shrinkWrap: true,
@@ -207,10 +204,7 @@ class LyricsSourcesSection extends ConsumerWidget {
             final entry = settings.sources[index];
             return ListTile(
               key: ValueKey(entry.type),
-              leading: ReorderableDragStartListener(
-                index: index,
-                child: const Icon(Icons.drag_handle),
-              ),
+              leading: ReorderableDragStartListener(index: index, child: const Icon(Icons.drag_handle)),
               title: Text('${index + 1}. ${_title(entry.type)}'),
               subtitle: Text(_subtitle(entry.type)),
               trailing: Switch.adaptive(

@@ -71,9 +71,7 @@ Future<bool> _isDownloadAllowedByNetwork(ExternalArtworkDownloadNetwork policy) 
   try {
     final results = await Connectivity().checkConnectivity();
     if (results.isEmpty || results.every((r) => r == ConnectivityResult.none)) return false;
-    final hasWifiOrWired = results.any(
-      (r) => r == ConnectivityResult.wifi || r == ConnectivityResult.ethernet,
-    );
+    final hasWifiOrWired = results.any((r) => r == ConnectivityResult.wifi || r == ConnectivityResult.ethernet);
     final hasMobile = results.contains(ConnectivityResult.mobile);
     return switch (policy) {
       ExternalArtworkDownloadNetwork.wifiOnly => hasWifiOrWired || !hasMobile,

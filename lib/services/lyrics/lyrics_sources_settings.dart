@@ -25,8 +25,7 @@ class LyricsSourceConfig {
   final LyricsSourceType type;
   final bool enabled;
 
-  LyricsSourceConfig copyWith({bool? enabled}) =>
-      LyricsSourceConfig(type: type, enabled: enabled ?? this.enabled);
+  LyricsSourceConfig copyWith({bool? enabled}) => LyricsSourceConfig(type: type, enabled: enabled ?? this.enabled);
 
   Map<String, dynamic> toJson() => {'id': type.id, 'enabled': enabled};
 
@@ -86,11 +85,7 @@ class LyricsSourcesSettingsNotifier extends Notifier<LyricsSourcesSettings> {
     if (raw != null) {
       try {
         final decoded = jsonDecode(raw) as List<dynamic>;
-        loaded = decoded
-            .whereType<Map<String, dynamic>>()
-            .map(LyricsSourceConfig.fromJson)
-            .nonNulls
-            .toList();
+        loaded = decoded.whereType<Map<String, dynamic>>().map(LyricsSourceConfig.fromJson).nonNulls.toList();
       } catch (_) {}
     }
     // Ensure every known source appears exactly once (preserving saved order).

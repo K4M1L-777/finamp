@@ -117,10 +117,7 @@ class _AnimatedArtworkBackgroundState extends ConsumerState<AnimatedArtworkBackg
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             stops: const [0.0, 0.18],
-                            colors: [
-                              base.withValues(alpha: 0.55),
-                              base.withValues(alpha: 0.0),
-                            ],
+                            colors: [base.withValues(alpha: 0.55), base.withValues(alpha: 0.0)],
                           )
                         : LinearGradient(
                             begin: Alignment.topCenter,

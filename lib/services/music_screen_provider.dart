@@ -314,8 +314,7 @@ Future<List<BaseItemDto>?> loadHomeSectionItems(
 
   final result = await _fetchMusicScreenPageOnline(ref, request: request, startIndex: startIndex, limit: limit);
   final items = result.items;
-  if (items != null &&
-      (request.tab == ContentType.albumArtists || request.tab == ContentType.performingArtists)) {
+  if (items != null && (request.tab == ContentType.albumArtists || request.tab == ContentType.performingArtists)) {
     return deduplicateMultiArtists(items);
   }
   return items;
@@ -539,8 +538,7 @@ Future<List<BaseItemDto>?> _buildHomeSectionItemsOffline({
     items = items.where((item) => index.matches(item, request.tab, selectedCodec)).toList();
   }
 
-  if (items.isNotEmpty &&
-      (request.tab == ContentType.albumArtists || request.tab == ContentType.performingArtists)) {
+  if (items.isNotEmpty && (request.tab == ContentType.albumArtists || request.tab == ContentType.performingArtists)) {
     items = deduplicateMultiArtists(items);
   }
 
@@ -576,7 +574,11 @@ List<BaseItemDto> deduplicateMultiArtists(List<BaseItemDto> items) {
       if (parts.length >= 2) continue;
     }
     if (_ambiguousMultiArtistSep.hasMatch(raw)) {
-      final parts = raw.split(_ambiguousMultiArtistSep).map((p) => p.trim().toLowerCase()).where((p) => p.isNotEmpty).toList();
+      final parts = raw
+          .split(_ambiguousMultiArtistSep)
+          .map((p) => p.trim().toLowerCase())
+          .where((p) => p.isNotEmpty)
+          .toList();
       if (parts.length >= 2 && parts.any(standaloneNames.contains)) {
         continue;
       }

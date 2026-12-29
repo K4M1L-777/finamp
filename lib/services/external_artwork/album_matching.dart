@@ -308,9 +308,7 @@ AppleAlbum? pickAlbum(
   if (pool.isEmpty && allowEditionFallback) {
     // Allow another edition only if the artist actually matches and tracks aren't
     // completely unrelated.
-    pool = candidates
-        .where((a) => artistMatches(local.artists, a.artist) && (coverage(a) ?? 1) >= 0.3)
-        .toList();
+    pool = candidates.where((a) => artistMatches(local.artists, a.artist) && (coverage(a) ?? 1) >= 0.3).toList();
   }
   if (pool.isEmpty) return null;
 

@@ -365,9 +365,7 @@ class ExternalArtworkStore {
       }
       final systemCover = File(path.join(entity.path, 'system.jpg'));
       final fullCover = File(path.join(entity.path, 'cover.jpg'));
-      final coverPath = systemCover.existsSync()
-          ? systemCover.path
-          : (fullCover.existsSync() ? fullCover.path : null);
+      final coverPath = systemCover.existsSync() ? systemCover.path : (fullCover.existsSync() ? fullCover.path : null);
       final isAnimated =
           File(path.join(entity.path, 'square.mp4')).existsSync() ||
           File(path.join(entity.path, 'tall.mp4')).existsSync();

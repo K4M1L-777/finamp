@@ -12,7 +12,7 @@ part of 'music_screen_provider.dart';
 // **************************************************************************
 
 String _$loadHomeSectionItemsHash() =>
-    r'79de212cae057856d0c2c10ef7dea9dc84ede6d4';
+    r'4e760c350575c802a16ff3f3fc2168b395a3ae82';
 
 /// Copied from Dart SDK
 class _SystemHash {

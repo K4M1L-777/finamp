@@ -531,10 +531,7 @@ mixin _SortAndFilterMenuEntriesMixin<T extends ConsumerStatefulWidget> on Consum
         ],
       ),
       SizedBox(height: 20.0),
-      if (supportsCodecFilter(tabType)) ...[
-        _CodecFilterSelector(),
-        SizedBox(height: 20.0),
-      ],
+      if (supportsCodecFilter(tabType)) ...[_CodecFilterSelector(), SizedBox(height: 20.0)],
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

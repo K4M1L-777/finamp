@@ -13,10 +13,7 @@ import 'package:get_it/get_it.dart';
 final selectedCodecFilterProvider = StateProvider<String?>((_) => null);
 
 bool supportsCodecFilter(ContentType tab) => switch (tab) {
-  ContentType.albums ||
-  ContentType.tracks ||
-  ContentType.albumArtists ||
-  ContentType.performingArtists => true,
+  ContentType.albums || ContentType.tracks || ContentType.albumArtists || ContentType.performingArtists => true,
   _ => false,
 };
 

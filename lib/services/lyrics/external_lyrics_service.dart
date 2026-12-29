@@ -14,28 +14,21 @@ class ExternalLyricsService {
   final http.Client _http;
   static const _timeout = Duration(seconds: 12);
   static const _headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+    'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   };
 
   Future<String?> _get(Uri uri, {Map<String, String>? extraHeaders}) async {
-    final response = await _http
-        .get(uri, headers: {..._headers, ...?extraHeaders})
-        .timeout(_timeout);
+    final response = await _http.get(uri, headers: {..._headers, ...?extraHeaders}).timeout(_timeout);
     if (response.statusCode != 200) return null;
     return utf8.decode(response.bodyBytes, allowMalformed: true);
   }
 
   /// BiniLyrics (lrc.red) — returns word-synced or line-synced TTML without an API key.
-  Future<LyricDto?> fetchBiniLyrics({
-    required String title,
-    required String artist,
-    int? durationSeconds,
-  }) async {
+  Future<LyricDto?> fetchBiniLyrics({required String title, required String artist, int? durationSeconds}) async {
     if (title.trim().isEmpty || artist.trim().isEmpty) return null;
     try {
-      final body = await _get(
-        Uri.https('lrc.red', '/api/v1', {'track': title, 'artist': artist}),
-      );
+      final body = await _get(Uri.https('lrc.red', '/api/v1', {'track': title, 'artist': artist}));
       if (body == null) return null;
       final decoded = jsonDecode(body);
       final results = (decoded is Map<String, dynamic> ? decoded['results'] : null) as List<dynamic>?;
@@ -126,11 +119,7 @@ class ExternalLyricsService {
   }
 
   /// Genius — uses official API when [apiKey] is provided, or public search endpoint.
-  Future<LyricDto?> fetchGeniusLyrics({
-    required String title,
-    required String artist,
-    String apiKey = '',
-  }) async {
+  Future<LyricDto?> fetchGeniusLyrics({required String title, required String artist, String apiKey = ''}) async {
     if (title.trim().isEmpty || artist.trim().isEmpty) return null;
     try {
       final query = '${normalizeTrackTitle(title)} $artist';
@@ -144,7 +133,11 @@ class ExternalLyricsService {
         if (body != null) {
           final decoded = jsonDecode(body) as Map<String, dynamic>;
           final hits = (decoded['response']?['hits'] as List<dynamic>?) ?? const [];
-          songUrl = _pickGeniusHitUrl(hits.whereType<Map<String, dynamic>>().map((h) => h['result']).whereType<Map<String, dynamic>>(), title, artist);
+          songUrl = _pickGeniusHitUrl(
+            hits.whereType<Map<String, dynamic>>().map((h) => h['result']).whereType<Map<String, dynamic>>(),
+            title,
+            artist,
+          );
         }
       }
 
@@ -318,12 +311,7 @@ LyricDto? parseTtmlLyrics(String ttml, {String? title, String? artist}) {
 final _lrcLine = RegExp(r'^((?:\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\])+)(.*)$');
 final _lrcTag = RegExp(r'\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]');
 
-LyricDto? parseLrcOrPlainLyrics(
-  String raw, {
-  String? title,
-  String? artist,
-  bool forceUnsynced = false,
-}) {
+LyricDto? parseLrcOrPlainLyrics(String raw, {String? title, String? artist, bool forceUnsynced = false}) {
   final rawLines = const LineSplitter().convert(raw);
   final parsed = <LyricLine>[];
   var synced = false;
@@ -365,10 +353,7 @@ LyricDto? parseLrcOrPlainLyrics(
 }
 
 String? _extractGeniusLyricsFromHtml(String html) {
-  final containers = RegExp(
-    r'<div[^>]*data-lyrics-container="true"[^>]*>(.*?)</div>',
-    dotAll: true,
-  ).allMatches(html);
+  final containers = RegExp(r'<div[^>]*data-lyrics-container="true"[^>]*>(.*?)</div>', dotAll: true).allMatches(html);
   if (containers.isEmpty) return null;
   final buffer = StringBuffer();
   for (final m in containers) {

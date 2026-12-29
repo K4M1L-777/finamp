@@ -406,7 +406,10 @@ class _TrackMenuState extends ConsumerState<TrackMenu> with TickerProviderStateM
                 toggleSpeedMenu();
               },
               label: AppLocalizations.of(context)!.playbackSpeedButtonLabel(playbackBehavior.speed),
-              iconColor: (playbackBehavior.speed != 1.0 || _queueService.playbackPitch != 1.0 || _queueService.reverbPreset != 0)
+              iconColor:
+                  (playbackBehavior.speed != 1.0 ||
+                      _queueService.playbackPitch != 1.0 ||
+                      _queueService.reverbPreset != 0)
                   ? iconColor
                   : Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
             );

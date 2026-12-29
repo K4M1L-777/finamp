@@ -205,209 +205,209 @@ class _PlayerScreenContent extends ConsumerWidget {
         !metadata.hasError;
 
     return SimpleGestureDetector(
-        onVerticalSwipe: (direction) {
-          if (direction == SwipeDirection.down) {
-            if (!FinampSettingsHelper.finampSettings.disableGesture) {
-              Navigator.of(context).pop();
-            }
-          } else if (direction == SwipeDirection.up) {
-            if (!FinampSettingsHelper.finampSettings.disableGesture) {
-              showQueueBottomSheet(context, ref);
-            }
+      onVerticalSwipe: (direction) {
+        if (direction == SwipeDirection.down) {
+          if (!FinampSettingsHelper.finampSettings.disableGesture) {
+            Navigator.of(context).pop();
           }
-        },
-        onHorizontalSwipe: (direction) {
-          if (direction == SwipeDirection.left && isLyricsAvailable) {
-            if (!FinampSettingsHelper.finampSettings.disableGesture) {
-              Navigator.of(context).push(
-                _buildSlideRouteTransition(
-                  playerScreen,
-                  const LyricsScreen(),
-                  routeSettings: const RouteSettings(name: LyricsScreen.routeName),
-                ),
-              );
-            }
+        } else if (direction == SwipeDirection.up) {
+          if (!FinampSettingsHelper.finampSettings.disableGesture) {
+            showQueueBottomSheet(context, ref);
           }
-        },
-        child: ValueListenableBuilder(
-          valueListenable: splitScreenAvailable,
-          builder: (context, allowSplitscreen, _) {
-            final appbarActions = [
-              FinampAppBarBackButton(
-                dismissDirection: AxisDirection.down,
-                onPressed: () {
-                  if (usingPlayerSplitScreen) {
-                    minimizeSplitScreen.value = true;
-                  } else {
-                    assert(GlobalSnackbar.navigatorState == Navigator.of(context));
-                    GlobalSnackbar.navigatorState?.maybePop();
-                  }
-                },
-              ),
-              if (allowSplitscreen && usingPlayerSplitScreen)
-                IconButtonWithSemantics(
-                  // padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
-                  label: context.l10n.maximizePlayer,
-                  onPressed: () {
-                    // This delays the transition one frame so that the sidebar is removed on the same frame as the
-                    // new player screen is built during maximization
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      FinampSetters.setAllowSplitScreen(false);
-                    });
-                    // If we are currently in splitscreen and want to maximize, push a copy of the player screen directly
-                    // onto the main navigator.
-                    GlobalSnackbar.navigatorState?.pushNamed(PlayerScreen.routeName);
-                  },
-                  icon: TablerIcons.arrows_diagonal_2,
-                  strokeWidth: 1.5,
-                  visualDensity: VisualDensity(horizontal: 0, vertical: -2),
-                ),
-              if (allowSplitscreen && !usingPlayerSplitScreen)
-                IconButtonWithSemantics(
-                  // padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
-                  label: context.l10n.collapsePlayer,
-                  onPressed: () {
-                    // This delays the transition one frame so that the sidebar is removed on the same frame as the
-                    // new player screen is built during maximization
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      FinampSetters.setAllowSplitScreen(true);
-                    });
-                    // If we are not in splitscreen, immediately pop the player off the main navigator in the
-                    // same frame we enable splitscreen, without waiting for queuePop().
-                    assert(GlobalSnackbar.navigatorState == Navigator.of(context));
-                    GlobalSnackbar.navigatorState?.pop();
-                  },
-                  icon: TablerIcons.layout_sidebar_right_collapse,
-                  strokeWidth: 1.5,
-                  visualDensity: VisualDensity(horizontal: 0, vertical: -2),
-                ),
-            ];
-            return Scaffold(
-              appBar: AppBar(
-                backgroundColor: Colors.transparent,
-                systemOverlayStyle: SystemUiOverlayStyle(
-                  // this is needed to ensure the player screen stays in full screen mode WITHOUT having contrast issues in the status bar
-                  systemNavigationBarColor: Colors.transparent,
-                  systemNavigationBarContrastEnforced: false,
-                  systemStatusBarContrastEnforced: false,
-                  statusBarIconBrightness: Theme.brightnessOf(context) == Brightness.dark
-                      ? Brightness.light
-                      : Brightness.dark,
-                ),
-                elevation: 0,
-                scrolledUnderElevation: 0.0, // disable tint/shadow when content is scrolled under the app bar
-                centerTitle: true,
-                toolbarHeight: toolbarHeight,
-                title: PlayerScreenAppBarTitle(maxLines: maxToolbarLines),
-                leadingWidth: (isDesktop ? 40.0 : 48.0) * appbarActions.length,
-                leading: Row(children: appbarActions),
-                actions: [],
-                titleSpacing: 0.0,
-              ),
-              // Required for sleep timer input
-              resizeToAvoidBottomInset: false,
-              extendBodyBehindAppBar: true,
-              body: Stack(
-                children: [
-                  if (ref.watch(finampSettingsProvider.useCoverAsBackground)) const BlurredPlayerScreenBackground(),
-                  const AnimatedArtworkBackground(),
-                  SafeArea(
-                    minimum: EdgeInsets.only(top: toolbarHeight),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        controller.setSize(Size(constraints.maxWidth, constraints.maxHeight), screenOrientation, ref);
-                        if (controller.useLandscape) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: controller.albumSize.width,
-                                height: controller.albumSize.height,
-                                child: Padding(
-                                  // TODO Why does landscape get an additional 3% on top of minAlbumPadding?
-                                  padding: EdgeInsets.only(
-                                    left: constraints.maxHeight * 0.03,
-                                    top: constraints.maxHeight * 0.03,
-                                    bottom: constraints.maxHeight * 0.03,
-                                    right: max(0, constraints.maxHeight * 0.03 - 20),
-                                  ),
-                                  child: Hero(
-                                    tag: "player",
-                                    child: PlayerScreenAlbumImage(
-                                      showHiddenPlayerActions: !controller.shouldShow(PlayerHideable.bottomActions),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const Spacer(),
-                              SizedBox(
-                                width: controller.controlsSize.width,
-                                height: controller.controlsSize.height,
-                                child: Column(
-                                  children: [
-                                    const Spacer(flex: 4),
-                                    TrackNameContent(controller),
-                                    const Spacer(flex: 4),
-                                    ControlArea(controller),
-                                    if (controller.shouldShow(PlayerHideable.bottomActions)) const Spacer(flex: 10),
-                                    if (controller.shouldShow(PlayerHideable.bottomActions))
-                                      _buildBottomActions(
-                                        context,
-                                        controller,
-                                        isLyricsLoading: isLyricsLoading,
-                                        isLyricsAvailable: isLyricsAvailable,
-                                      ),
-                                    const Spacer(flex: 4),
-                                  ],
-                                ),
-                              ),
-                              const Spacer(),
-                            ],
-                          );
-                        } else {
-                          return Column(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                height: controller.albumSize.height,
-                                width: controller.albumSize.width,
-                                child: PlayerScreenAlbumImage(
-                                  showHiddenPlayerActions: !controller.shouldShow(PlayerHideable.bottomActions),
-                                ),
-                              ),
-                              SizedBox(
-                                height: controller.controlsSize.height,
-                                width: controller.controlsSize.width,
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    TrackNameContent(controller),
-                                    ControlArea(controller),
-                                    if (controller.shouldShow(PlayerHideable.bottomActions))
-                                      _buildBottomActions(
-                                        context,
-                                        controller,
-                                        isLyricsLoading: isLyricsLoading,
-                                        isLyricsAvailable: isLyricsAvailable,
-                                      ),
-                                    if (!controller.shouldShow(PlayerHideable.bottomActions)) const SizedBox(height: 5),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        }
-                      },
-                    ),
-                  ),
-                ],
+        }
+      },
+      onHorizontalSwipe: (direction) {
+        if (direction == SwipeDirection.left && isLyricsAvailable) {
+          if (!FinampSettingsHelper.finampSettings.disableGesture) {
+            Navigator.of(context).push(
+              _buildSlideRouteTransition(
+                playerScreen,
+                const LyricsScreen(),
+                routeSettings: const RouteSettings(name: LyricsScreen.routeName),
               ),
             );
-          },
-        ),
-      );
+          }
+        }
+      },
+      child: ValueListenableBuilder(
+        valueListenable: splitScreenAvailable,
+        builder: (context, allowSplitscreen, _) {
+          final appbarActions = [
+            FinampAppBarBackButton(
+              dismissDirection: AxisDirection.down,
+              onPressed: () {
+                if (usingPlayerSplitScreen) {
+                  minimizeSplitScreen.value = true;
+                } else {
+                  assert(GlobalSnackbar.navigatorState == Navigator.of(context));
+                  GlobalSnackbar.navigatorState?.maybePop();
+                }
+              },
+            ),
+            if (allowSplitscreen && usingPlayerSplitScreen)
+              IconButtonWithSemantics(
+                // padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
+                label: context.l10n.maximizePlayer,
+                onPressed: () {
+                  // This delays the transition one frame so that the sidebar is removed on the same frame as the
+                  // new player screen is built during maximization
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    FinampSetters.setAllowSplitScreen(false);
+                  });
+                  // If we are currently in splitscreen and want to maximize, push a copy of the player screen directly
+                  // onto the main navigator.
+                  GlobalSnackbar.navigatorState?.pushNamed(PlayerScreen.routeName);
+                },
+                icon: TablerIcons.arrows_diagonal_2,
+                strokeWidth: 1.5,
+                visualDensity: VisualDensity(horizontal: 0, vertical: -2),
+              ),
+            if (allowSplitscreen && !usingPlayerSplitScreen)
+              IconButtonWithSemantics(
+                // padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
+                label: context.l10n.collapsePlayer,
+                onPressed: () {
+                  // This delays the transition one frame so that the sidebar is removed on the same frame as the
+                  // new player screen is built during maximization
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    FinampSetters.setAllowSplitScreen(true);
+                  });
+                  // If we are not in splitscreen, immediately pop the player off the main navigator in the
+                  // same frame we enable splitscreen, without waiting for queuePop().
+                  assert(GlobalSnackbar.navigatorState == Navigator.of(context));
+                  GlobalSnackbar.navigatorState?.pop();
+                },
+                icon: TablerIcons.layout_sidebar_right_collapse,
+                strokeWidth: 1.5,
+                visualDensity: VisualDensity(horizontal: 0, vertical: -2),
+              ),
+          ];
+          return Scaffold(
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              systemOverlayStyle: SystemUiOverlayStyle(
+                // this is needed to ensure the player screen stays in full screen mode WITHOUT having contrast issues in the status bar
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarContrastEnforced: false,
+                systemStatusBarContrastEnforced: false,
+                statusBarIconBrightness: Theme.brightnessOf(context) == Brightness.dark
+                    ? Brightness.light
+                    : Brightness.dark,
+              ),
+              elevation: 0,
+              scrolledUnderElevation: 0.0, // disable tint/shadow when content is scrolled under the app bar
+              centerTitle: true,
+              toolbarHeight: toolbarHeight,
+              title: PlayerScreenAppBarTitle(maxLines: maxToolbarLines),
+              leadingWidth: (isDesktop ? 40.0 : 48.0) * appbarActions.length,
+              leading: Row(children: appbarActions),
+              actions: [],
+              titleSpacing: 0.0,
+            ),
+            // Required for sleep timer input
+            resizeToAvoidBottomInset: false,
+            extendBodyBehindAppBar: true,
+            body: Stack(
+              children: [
+                if (ref.watch(finampSettingsProvider.useCoverAsBackground)) const BlurredPlayerScreenBackground(),
+                const AnimatedArtworkBackground(),
+                SafeArea(
+                  minimum: EdgeInsets.only(top: toolbarHeight),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      controller.setSize(Size(constraints.maxWidth, constraints.maxHeight), screenOrientation, ref);
+                      if (controller.useLandscape) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: controller.albumSize.width,
+                              height: controller.albumSize.height,
+                              child: Padding(
+                                // TODO Why does landscape get an additional 3% on top of minAlbumPadding?
+                                padding: EdgeInsets.only(
+                                  left: constraints.maxHeight * 0.03,
+                                  top: constraints.maxHeight * 0.03,
+                                  bottom: constraints.maxHeight * 0.03,
+                                  right: max(0, constraints.maxHeight * 0.03 - 20),
+                                ),
+                                child: Hero(
+                                  tag: "player",
+                                  child: PlayerScreenAlbumImage(
+                                    showHiddenPlayerActions: !controller.shouldShow(PlayerHideable.bottomActions),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            SizedBox(
+                              width: controller.controlsSize.width,
+                              height: controller.controlsSize.height,
+                              child: Column(
+                                children: [
+                                  const Spacer(flex: 4),
+                                  TrackNameContent(controller),
+                                  const Spacer(flex: 4),
+                                  ControlArea(controller),
+                                  if (controller.shouldShow(PlayerHideable.bottomActions)) const Spacer(flex: 10),
+                                  if (controller.shouldShow(PlayerHideable.bottomActions))
+                                    _buildBottomActions(
+                                      context,
+                                      controller,
+                                      isLyricsLoading: isLyricsLoading,
+                                      isLyricsAvailable: isLyricsAvailable,
+                                    ),
+                                  const Spacer(flex: 4),
+                                ],
+                              ),
+                            ),
+                            const Spacer(),
+                          ],
+                        );
+                      } else {
+                        return Column(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              height: controller.albumSize.height,
+                              width: controller.albumSize.width,
+                              child: PlayerScreenAlbumImage(
+                                showHiddenPlayerActions: !controller.shouldShow(PlayerHideable.bottomActions),
+                              ),
+                            ),
+                            SizedBox(
+                              height: controller.controlsSize.height,
+                              width: controller.controlsSize.width,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  TrackNameContent(controller),
+                                  ControlArea(controller),
+                                  if (controller.shouldShow(PlayerHideable.bottomActions))
+                                    _buildBottomActions(
+                                      context,
+                                      controller,
+                                      isLyricsLoading: isLyricsLoading,
+                                      isLyricsAvailable: isLyricsAvailable,
+                                    ),
+                                  if (!controller.shouldShow(PlayerHideable.bottomActions)) const SizedBox(height: 5),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   // This causes the source widget to blink if it does not have a key set.

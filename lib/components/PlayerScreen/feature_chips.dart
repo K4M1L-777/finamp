@@ -164,7 +164,9 @@ class FeatureState {
                     lowerCodec == 'ac3' ||
                     lowerCodec.contains('atmos') ||
                     (audioStream?.profile?.toLowerCase().contains('atmos') ?? false));
-            final bitrateText = showBitrate ? AppLocalizations.of(context)!.kiloBitsPerSecondLabel(bitrate! ~/ 1000) : '';
+            final bitrateText = showBitrate
+                ? AppLocalizations.of(context)!.kiloBitsPerSecondLabel(bitrate! ~/ 1000)
+                : '';
             features.add(
               FeatureProperties(
                 type: feature,

@@ -83,9 +83,9 @@ class _ExternalArtworkSettingsScreenState extends ConsumerState<ExternalArtworkS
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const _ManageExternalArtworksScreen()),
-              );
+              await Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => const _ManageExternalArtworksScreen()));
               if (mounted) {
                 setState(() {
                   _cacheSize = ref.read(externalArtworkStoreProvider).size();

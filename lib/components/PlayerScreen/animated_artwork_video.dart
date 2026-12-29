@@ -165,7 +165,11 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
       _resumeTimer = null;
       final current = _activeController;
       if (!mounted || current == null) return;
-      if (_visible && _resumed && current.value.isInitialized && !current.value.isPlaying && !current.value.isBuffering) {
+      if (_visible &&
+          _resumed &&
+          current.value.isInitialized &&
+          !current.value.isPlaying &&
+          !current.value.isBuffering) {
         unawaited(current.play());
       }
     });
