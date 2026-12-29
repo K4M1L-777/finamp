@@ -42,7 +42,9 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
   bool _resumed = true;
 
   VideoPlayerController? get _activeController => _controllers[_activeIndex];
-  bool get _useDualLoop => Platform.isAndroid;
+  // Off: one decoder with native looping. The pause the second one was hiding
+  // came from video files not starting at zero, see mp4_timestamps.dart.
+  bool get _useDualLoop => false;
 
   @override
   void initState() {

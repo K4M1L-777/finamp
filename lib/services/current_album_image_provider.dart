@@ -46,8 +46,10 @@ final currentAlbumImageProvider = Provider<FinampImage>((ref) {
     assert(albumImage.fullQuality);
     final external = ref.watch(externalArtworkProvider(ExternalArtworkRequest(currentTrack))).valueOrNull;
     if (external != null) {
+      // The original cover can be huge, too much to decode on a phone.
+      final coverPath = Platform.isAndroid || Platform.isIOS ? external.systemCoverPath : external.coverPath;
       return FinampThemeImage(
-        FileImage(File(external.coverPath), scale: 0.25),
+        FileImage(File(coverPath), scale: 0.25),
         ThemeInfo(currentTrack, useIsolate: true),
         fullQuality: true,
       );
