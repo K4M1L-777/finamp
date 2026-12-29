@@ -12,6 +12,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../models/finamp_models.dart';
 import '../models/jellyfin_models.dart';
+import 'codec_filter_provider.dart';
 import 'downloads_service.dart';
 import 'finamp_settings_helper.dart';
 import 'item_by_id_provider.dart';
@@ -284,6 +285,33 @@ Future<List<BaseItemDto>?> loadHomeSectionItems(
     return loadHomeSectionItemsOffline(ref: ref, request: request, startIndex: startIndex, limit: limit);
   }
 
+  final selectedCodec = supportsCodecFilter(request.tab) ? ref.watch(selectedCodecFilterProvider) : null;
+  if (selectedCodec != null) {
+    final index = await ref.watch(libraryCodecIndexProvider.future);
+    final matchingIds = index.matchingIdsFor(request.tab, selectedCodec);
+    if (matchingIds.isEmpty) return [];
+
+    // Fetch matching pages from the server and filter by the codec index so
+    // sorting, search, genre, and favorite filters all stay consistent.
+    final filtered = <BaseItemDto>[];
+    const pageSize = 500;
+    var offset = 0;
+    while (true) {
+      final page = await _fetchMusicScreenPageOnline(ref, request: request, startIndex: offset, limit: pageSize);
+      final pageItems = page.items ?? const [];
+      for (final item in pageItems) {
+        if (matchingIds.contains(item.id.raw)) {
+          filtered.add(item);
+        }
+      }
+      if (pageItems.length < pageSize || filtered.length >= startIndex + limit) {
+        break;
+      }
+      offset += pageSize;
+    }
+    return filtered.skip(startIndex).take(limit).toList();
+  }
+
   final result = await _fetchMusicScreenPageOnline(ref, request: request, startIndex: startIndex, limit: limit);
   return result.items;
 }
@@ -498,6 +526,12 @@ Future<List<BaseItemDto>?> _buildHomeSectionItemsOffline({
 
   if (items.isNotEmpty && genreFilter != null && request.tab == ContentType.playlists) {
     items = filterItemsByGenreName(items, genreFilter.extraBaseItem);
+  }
+
+  final selectedCodec = supportsCodecFilter(request.tab) ? ref.watch(selectedCodecFilterProvider) : null;
+  if (selectedCodec != null && items.isNotEmpty) {
+    final index = await ref.watch(libraryCodecIndexProvider.future);
+    items = items.where((item) => index.matches(item, request.tab, selectedCodec)).toList();
   }
 
   return items;

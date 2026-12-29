@@ -108,36 +108,41 @@ class PlayerScreenAlbumImage extends ConsumerWidget {
                     duration: const Duration(milliseconds: 300),
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: verticalPadding),
-                      child: Stack(
-                        fit: StackFit.passthrough,
-                        children: [
-                          AlbumImage(
-                            imageListenable: currentAlbumImageProvider,
-                            borderRadius: BorderRadius.circular(8.0),
-                            // Load player cover at max size to allow more seamless scaling
-                            autoScale: false,
-                            decoration: BoxDecoration(
-                              boxShadow: [
-                                BoxShadow(
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 4),
-                                  color: Colors.black.withValues(alpha: 0.3),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (cardVideoPath != null)
-                            Positioned.fill(
-                              child: ClipRRect(
+                      child: Center(
+                        child: AspectRatio(
+                          aspectRatio: 1.0,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              AlbumImage(
+                                imageListenable: currentAlbumImageProvider,
                                 borderRadius: BorderRadius.circular(8.0),
-                                child: AnimatedArtworkVideo(
-                                  key: ValueKey(cardVideoPath),
-                                  path: cardVideoPath,
-                                  adaptive: false,
+                                // Load player cover at max size to allow more seamless scaling
+                                autoScale: false,
+                                decoration: BoxDecoration(
+                                  boxShadow: [
+                                    BoxShadow(
+                                      blurRadius: 24,
+                                      offset: const Offset(0, 4),
+                                      color: Colors.black.withValues(alpha: 0.3),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                        ],
+                              if (cardVideoPath != null)
+                                Positioned.fill(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8.0),
+                                    child: AnimatedArtworkVideo(
+                                      key: ValueKey(cardVideoPath),
+                                      path: cardVideoPath,
+                                      adaptive: false,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   );

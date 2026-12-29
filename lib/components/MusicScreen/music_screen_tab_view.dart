@@ -20,6 +20,7 @@ import 'package:scroll_to_index/scroll_to_index.dart';
 import '../../extensions/localizations.dart';
 import '../../models/finamp_models.dart';
 import '../../models/jellyfin_models.dart';
+import '../../services/codec_filter_provider.dart';
 import '../../services/downloads_service.dart';
 import '../../services/finamp_settings_helper.dart';
 import '../../services/music_screen_provider.dart';
@@ -232,6 +233,11 @@ class _MusicScreenTabViewState extends ConsumerState<MusicScreenTabView>
       scrollToLetter(letterToSearch!);
     }
 
+    final hasCodecFilter =
+        widget.contentType != null &&
+        supportsCodecFilter(widget.contentType!) &&
+        ref.watch(selectedCodecFilterProvider) != null;
+
     final Widget emptyListIndicator;
     if (widget.displayable is UnavailableHomeSectionPlayable) {
       emptyListIndicator = Padding(
@@ -242,7 +248,9 @@ class _MusicScreenTabViewState extends ConsumerState<MusicScreenTabView>
           textAlign: TextAlign.center,
         ),
       );
-    } else if (widget.displayable case FinampSortable sortable when sortable.sortConfig.filters.isNotEmpty) {
+    } else if (hasCodecFilter ||
+        (widget.displayable is FinampSortable &&
+            (widget.displayable as FinampSortable).sortConfig.filters.isNotEmpty)) {
       emptyListIndicator = Padding(
         padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 32.0),
         child: Column(
@@ -272,6 +280,7 @@ class _MusicScreenTabViewState extends ConsumerState<MusicScreenTabView>
                 onPressed: () {
                   FinampSetters.setOnlyShowFavorites(DefaultSettings.onlyShowFavorites);
                   FinampSetters.setOnlyShowFullyDownloaded(DefaultSettings.onlyShowFullyDownloaded);
+                  ref.read(selectedCodecFilterProvider.notifier).state = null;
                 },
               ),
             ],

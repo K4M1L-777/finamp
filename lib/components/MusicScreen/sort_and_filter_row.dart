@@ -8,6 +8,7 @@ import 'package:finamp/components/toggleable_list_tile.dart';
 import 'package:finamp/l10n/app_localizations.dart';
 import 'package:finamp/models/finamp_models.dart';
 import 'package:finamp/models/jellyfin_models.dart';
+import 'package:finamp/services/codec_filter_provider.dart';
 import 'package:finamp/services/finamp_settings_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -530,6 +531,10 @@ mixin _SortAndFilterMenuEntriesMixin<T extends ConsumerStatefulWidget> on Consum
         ],
       ),
       SizedBox(height: 20.0),
+      if (supportsCodecFilter(tabType)) ...[
+        _CodecFilterSelector(),
+        SizedBox(height: 20.0),
+      ],
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -814,5 +819,57 @@ class _SortAndFilterEmbeddedMenuState extends ConsumerState<SortAndFilterEmbedde
         ),
       ),
     ];
+  }
+}
+
+class _CodecFilterSelector extends ConsumerWidget {
+  const _CodecFilterSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedCodec = ref.watch(selectedCodecFilterProvider);
+    final indexAsync = ref.watch(libraryCodecIndexProvider);
+    final codecs = indexAsync.valueOrNull?.availableCodecs ?? const <String>[];
+    final options = <String?>[
+      null,
+      ...codecs,
+      if (selectedCodec != null && !codecs.contains(selectedCodec)) selectedCodec,
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4.0,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4.0),
+          child: Row(
+            children: [
+              Text('Codec', style: Theme.of(context).textTheme.bodyMedium),
+              if (indexAsync.isLoading) ...[
+                const SizedBox(width: 8),
+                const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+              ],
+            ],
+          ),
+        ),
+        FinampSettingsDropdown<String?>(
+          dropdownItems: options
+              .map(
+                (codec) => DropdownMenuEntry<String?>(
+                  value: codec,
+                  label: codec ?? 'All',
+                  leadingIcon: const Icon(TablerIcons.file_music),
+                ),
+              )
+              .toList(),
+          selectedValue: selectedCodec,
+          selectedIcon: TablerIcons.file_music,
+          onSelected: (value) {
+            ref.read(selectedCodecFilterProvider.notifier).state = value;
+          },
+        ),
+      ],
+    );
   }
 }

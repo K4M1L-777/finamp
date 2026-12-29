@@ -204,10 +204,7 @@ class _PlayerScreenContent extends ConsumerWidget {
         (metadata.valueOrNull?.lyrics != null || metadata.isLoading) &&
         !metadata.hasError;
 
-    return SafeArea(
-      bottom: true,
-      top: false,
-      child: SimpleGestureDetector(
+    return SimpleGestureDetector(
         onVerticalSwipe: (direction) {
           if (direction == SwipeDirection.down) {
             if (!FinampSettingsHelper.finampSettings.disableGesture) {
@@ -291,6 +288,7 @@ class _PlayerScreenContent extends ConsumerWidget {
                 systemOverlayStyle: SystemUiOverlayStyle(
                   // this is needed to ensure the player screen stays in full screen mode WITHOUT having contrast issues in the status bar
                   systemNavigationBarColor: Colors.transparent,
+                  systemNavigationBarContrastEnforced: false,
                   systemStatusBarContrastEnforced: false,
                   statusBarIconBrightness: Theme.brightnessOf(context) == Brightness.dark
                       ? Brightness.light
@@ -409,8 +407,7 @@ class _PlayerScreenContent extends ConsumerWidget {
             );
           },
         ),
-      ),
-    );
+      );
   }
 
   // This causes the source widget to blink if it does not have a key set.

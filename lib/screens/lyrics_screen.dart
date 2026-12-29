@@ -17,6 +17,7 @@ import 'package:finamp/services/music_player_background_task.dart';
 import 'package:finamp/services/progress_state_stream.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:flutter_to_airplay/flutter_to_airplay.dart';
@@ -273,24 +274,13 @@ class _LyricsViewState extends ConsumerState<LyricsView> with WidgetsBindingObse
   // Only call while within build()
   Widget _getEmptyState({required String message, required IconData icon}) {
     return Center(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: constraints.maxHeight - 180),
-                child: ref.watch(finampSettingsProvider.showLyricsScreenAlbumPrelude)
-                    ? const PlayerScreenAlbumImage()
-                    : SizedBox(),
-              ),
-              const SizedBox(height: 24),
-              Icon(icon, size: 32, color: Theme.of(context).textTheme.headlineMedium!.color),
-              const SizedBox(height: 12),
-              Text(message, style: TextStyle(color: Theme.of(context).textTheme.headlineMedium!.color, fontSize: 16)),
-            ],
-          );
-        },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 32, color: Theme.of(context).textTheme.headlineMedium!.color),
+          const SizedBox(height: 12),
+          Text(message, style: TextStyle(color: Theme.of(context).textTheme.headlineMedium!.color, fontSize: 16)),
+        ],
       ),
     );
   }
@@ -359,17 +349,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> with WidgetsBindingObse
                               key: const ValueKey(-1),
                               controller: autoScrollController,
                               index: -1,
-                              child: ref.watch(finampSettingsProvider.showLyricsScreenAlbumPrelude)
-                                  ? SizedBox(
-                                      height: constraints.maxHeight * 0.65,
-                                      child: Center(
-                                        child: SizedBox(
-                                          height: constraints.maxHeight * 0.55,
-                                          child: const PlayerScreenAlbumImage(),
-                                        ),
-                                      ),
-                                    )
-                                  : SizedBox(height: constraints.maxHeight * 0.2),
+                              child: SizedBox(height: constraints.maxHeight * 0.12),
                             );
                           } else if (rawIndex == lyricLines.length + 1) {
                             // build footer
@@ -678,10 +658,14 @@ class _LyricLineText extends ConsumerStatefulWidget {
   ConsumerState<ConsumerStatefulWidget> createState() => _LyricLineTextState();
 }
 
-class _LyricLineTextState extends ConsumerState<_LyricLineText> {
+class _LyricLineTextState extends ConsumerState<_LyricLineText> with SingleTickerProviderStateMixin {
   InlineSpan? textSpan;
   bool isCurrentLine = false;
   StreamSubscription<ProgressState>? cueStream;
+  Ticker? _cueTicker;
+  int _lastPositionMicros = 0;
+  DateTime _lastPositionTime = DateTime.now();
+  bool _isPlaying = false;
 
   @override
   void initState() {
@@ -690,21 +674,54 @@ class _LyricLineTextState extends ConsumerState<_LyricLineText> {
     super.initState();
   }
 
+  void _startCueTracking() {
+    final playbackState = GetIt.instance<MusicPlayerBackgroundTask>().playbackState.value;
+    _lastPositionMicros = playbackState.position.inMicroseconds;
+    _lastPositionTime = DateTime.now();
+    _isPlaying = playbackState.playing;
+    _updateTextFromCues(_lastPositionMicros);
+
+    cueStream?.cancel();
+    cueStream = progressStateStream.listen((state) {
+      _lastPositionMicros = state.position.inMicroseconds;
+      _lastPositionTime = DateTime.now();
+      _isPlaying = state.playbackState.playing;
+      if (!_isPlaying) {
+        _updateTextFromCues(_lastPositionMicros);
+      }
+    });
+
+    _cueTicker ??= createTicker((_) {
+      if (!mounted || !isCurrentLine || !widget._useCues) return;
+      if (!_isPlaying) return;
+      final elapsed = DateTime.now().difference(_lastPositionTime).inMicroseconds;
+      _updateTextFromCues(_lastPositionMicros + elapsed);
+    });
+    if (!_cueTicker!.isActive) {
+      _cueTicker!.start();
+    }
+  }
+
+  void _stopCueTracking() {
+    cueStream?.cancel();
+    cueStream = null;
+    _cueTicker?.stop();
+  }
+
   void _updateCurrentTrack({bool force = false}) {
     bool isCurrent = widget.currentLineNumberNotifier.value == widget.lineNumber;
     bool requireUpdate = force || textSpan == null;
     if (isCurrent && (!isCurrentLine || requireUpdate)) {
       isCurrentLine = isCurrent;
-      cueStream?.cancel();
       if (widget._useCues) {
-        _updateTextFromCues(GetIt.instance<MusicPlayerBackgroundTask>().playbackState.value.position.inMicroseconds);
-        cueStream = progressStateStream.listen((state) => _updateTextFromCues(state.position.inMicroseconds));
+        _startCueTracking();
       } else {
+        _stopCueTracking();
         _updateTextWithoutCues();
       }
     } else if (!isCurrent && (isCurrentLine || requireUpdate)) {
       isCurrentLine = isCurrent;
-      cueStream?.cancel();
+      _stopCueTracking();
       _updateTextWithoutCues();
     }
   }
@@ -868,7 +885,8 @@ class _LyricLineTextState extends ConsumerState<_LyricLineText> {
   @override
   void dispose() {
     widget.currentLineNumberNotifier.removeListener(_updateCurrentTrack);
-    cueStream?.cancel();
+    _stopCueTracking();
+    _cueTicker?.dispose();
     super.dispose();
   }
 
