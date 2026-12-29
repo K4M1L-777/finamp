@@ -181,8 +181,8 @@ dependencies:
       ref: c1bd562a83791c12b681d2161ce77d8af58b34de
   diacritic: ^0.1.6
   mini_music_visualizer: ^1.1.4
-  # Animated external artwork. video_player covers iOS and macOS, and fvp is
-  # registered as its implementation on Android, Windows and Linux.
+  # Animated external artwork. video_player covers Android, iOS and macOS, and
+  # fvp is registered as its implementation on Windows and Linux.
   video_player: ^2.10.0
   fvp: ">=0.35.0 <1.0.0"
 
