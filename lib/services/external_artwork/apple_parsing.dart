@@ -66,12 +66,13 @@ List<String> findMotionArtworkStreams(String html) {
 }
 
 class HlsVariant {
-  const HlsVariant(this.uri, this.width, this.height, this.bandwidth);
+  const HlsVariant(this.uri, this.width, this.height, this.bandwidth, {this.isAvc = false});
 
   final Uri uri;
   final int width;
   final int height;
   final int bandwidth;
+  final bool isAvc;
 
   int get pixels => width * height;
 
@@ -97,7 +98,13 @@ List<HlsVariant> parseMasterPlaylist(String playlist, Uri base) {
     final height = int.parse(size.group(2)!);
     if (width == 0 || height == 0) continue;
     variants.add(
-      HlsVariant(base.resolve(uri), width, height, int.tryParse(_bandwidth.firstMatch(line)?.group(1) ?? '') ?? 0),
+      HlsVariant(
+        base.resolve(uri),
+        width,
+        height,
+        int.tryParse(_bandwidth.firstMatch(line)?.group(1) ?? '') ?? 0,
+        isAvc: line.contains('avc1'),
+      ),
     );
   }
   variants.sort((a, b) => b.pixels != a.pixels ? b.pixels - a.pixels : b.bandwidth - a.bandwidth);

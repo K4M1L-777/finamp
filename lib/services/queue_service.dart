@@ -82,6 +82,7 @@ class QueueService {
   FinampLoopMode _loopMode = FinampLoopMode.none;
   double _playbackSpeed = 1.0;
   double _playbackPitch = 1.0;
+  int _reverbPreset = 0;
 
   final _currentTrackStream = BehaviorSubject<FinampQueueItem?>.seeded(null);
   final _queueStream = BehaviorSubject<FinampQueueInfo?>.seeded(null);
@@ -1494,6 +1495,13 @@ class QueueService {
   }
 
   double get playbackPitch => _playbackPitch;
+
+  int get reverbPreset => _reverbPreset;
+
+  set reverbPreset(int preset) {
+    _reverbPreset = preset;
+    unawaited(_audioHandler.setReverb(preset));
+  }
 
   set loopMode(FinampLoopMode mode) {
     _loopMode = mode;

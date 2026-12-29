@@ -145,7 +145,7 @@ class _TrackMenuState extends ConsumerState<TrackMenu> with TickerProviderStateM
 
   // Define heights for each submenu state
   double closedHeight = 0;
-  double speedMenuHeight = 140;
+  double speedMenuHeight = 250;
   late double sleepTimerMenuHeight;
 
   Track get playableItem => Track(widget.item, source: widget.source ?? QueueItemSource.fromBaseItem(widget.item));
@@ -406,15 +406,13 @@ class _TrackMenuState extends ConsumerState<TrackMenu> with TickerProviderStateM
                 toggleSpeedMenu();
               },
               label: AppLocalizations.of(context)!.playbackSpeedButtonLabel(playbackBehavior.speed),
-              iconColor: playbackBehavior.speed == 1.0
-                  ? Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white
-                  : iconColor,
+              iconColor: (playbackBehavior.speed != 1.0 || _queueService.playbackPitch != 1.0 || _queueService.reverbPreset != 0)
+                  ? iconColor
+                  : Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
             );
 
-            if (speedWidgetWasVisible || shouldShowSpeedControls(playbackBehavior.speed, metadata)) {
-              speedWidgetWasVisible = true;
-              playbackActionsArray.insertAll(2, [speedWidget]);
-            }
+            speedWidgetWasVisible = true;
+            playbackActionsArray.insertAll(2, [speedWidget]);
 
             return SliverToBoxAdapter(
               child: Row(

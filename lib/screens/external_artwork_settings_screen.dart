@@ -76,39 +76,19 @@ class _ExternalArtworkSettingsScreenState extends ConsumerState<ExternalArtworkS
               trailing: artwork?.isAnimated ?? false ? const Icon(Icons.movie_outlined) : null,
             ),
           ListTile(
-            title: Text(context.l10n.externalArtworkClearCache),
+            title: Text(context.l10n.externalArtworkManage),
             subtitle: FutureBuilder<int>(
               future: _cacheSize,
               builder: (context, snapshot) => Text(snapshot.hasData ? FileSize.getSize(snapshot.data!) : '…'),
             ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton.icon(
-                  icon: const Icon(Icons.checklist_outlined),
-                  label: const Text('Manage'),
-                  onPressed: () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const _ManageExternalArtworksScreen()),
-                    );
-                    if (mounted) {
-                      setState(() {
-                        _cacheSize = ref.read(externalArtworkStoreProvider).size();
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(width: 4),
-                const Icon(Icons.delete_outline),
-              ],
-            ),
+            trailing: const Icon(Icons.chevron_right),
             onTap: () async {
-              final store = ref.read(externalArtworkStoreProvider);
-              await store.clear();
-              ref.invalidate(externalArtworkProvider);
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const _ManageExternalArtworksScreen()),
+              );
               if (mounted) {
                 setState(() {
-                  _cacheSize = store.size();
+                  _cacheSize = ref.read(externalArtworkStoreProvider).size();
                 });
               }
             },
@@ -149,7 +129,7 @@ class _ManageExternalArtworksScreenState extends ConsumerState<_ManageExternalAr
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(context.l10n.externalArtworkClearCache),
+            title: Text(context.l10n.externalArtworkManage),
             leading: const FinampAppBarBackButton(),
             actions: [
               if (items.isNotEmpty)

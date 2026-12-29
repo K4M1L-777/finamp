@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.Intent.CATEGORY_APP_MUSIC
 import android.content.IntentFilter
+import android.media.audiofx.PresetReverb
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore.INTENT_ACTION_MUSIC_PLAYER
@@ -50,12 +51,15 @@ class MainActivity : AudioServiceActivity() {
         private const val SET_NATIVE_THEME_CHANNEL_LOG_TAG = "setNativeThemeChannel"
 
         private const val LOCK_SCREEN_ARTWORK_CHANNEL = "com.unicornsonlsd.finamp/lock_screen_artwork"
+        private const val AUDIO_EFFECTS_CHANNEL = "com.unicornsonlsd.finamp/audio_effects"
     }
 
     private lateinit var mediaRouter: MediaRouter
 
     private var lockScreenChannel: MethodChannel? = null
     private var showOverLockScreen = false
+    private var presetReverb: PresetReverb? = null
+    private var reverbSessionId: Int? = null
 
     private val lockStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -94,6 +98,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onDestroy() {
+        presetReverb?.release()
+        presetReverb = null
         unregisterReceiver(lockStateReceiver)
         super.onDestroy()
     }
@@ -160,6 +166,38 @@ class MainActivity : AudioServiceActivity() {
                     }
                     else -> result.notImplemented()
                 }
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            AUDIO_EFFECTS_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setReverb" -> {
+                    val sessionId = call.argument<Int>("sessionId")
+                    val preset = call.argument<Int>("preset") ?: 0
+                    try {
+                        if (preset <= 0 || sessionId == null || sessionId == 0) {
+                            presetReverb?.enabled = false
+                            presetReverb?.release()
+                            presetReverb = null
+                            reverbSessionId = null
+                        } else {
+                            if (presetReverb == null || reverbSessionId != sessionId) {
+                                presetReverb?.release()
+                                presetReverb = PresetReverb(0, sessionId)
+                                reverbSessionId = sessionId
+                            }
+                            presetReverb?.preset = preset.toShort()
+                            presetReverb?.enabled = true
+                        }
+                        result.success(null)
+                    } catch (e: Exception) {
+                        Log.w("AudioEffects", "Failed to apply reverb preset $preset", e)
+                        result.success(null)
+                    }
+                }
+                else -> result.notImplemented()
             }
         }
         MethodChannel(

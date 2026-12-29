@@ -3,6 +3,15 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum ExternalArtworkDownloadNetwork {
+  wifiOnly,
+  cellularOnly,
+  wifiAndCellular;
+
+  static ExternalArtworkDownloadNetwork fromName(String? raw) =>
+      values.firstWhere((e) => e.name == raw, orElse: () => wifiOnly);
+}
+
 /// Stored in shared preferences rather than in FinampSettings, to keep the
 /// feature self contained.
 class ExternalArtworkSettings {
@@ -11,6 +20,7 @@ class ExternalArtworkSettings {
     this.animated = true,
     this.storefront = 'us',
     this.showOverLockScreen = false,
+    this.downloadNetwork = ExternalArtworkDownloadNetwork.wifiOnly,
   });
 
   final bool enabled;
@@ -22,15 +32,24 @@ class ExternalArtworkSettings {
   /// Android only.
   final bool showOverLockScreen;
 
+  /// Network types allowed for downloading external & animated artworks.
+  final ExternalArtworkDownloadNetwork downloadNetwork;
+
   bool get animatedEnabled => enabled && animated;
 
-  ExternalArtworkSettings copyWith({bool? enabled, bool? animated, String? storefront, bool? showOverLockScreen}) =>
-      ExternalArtworkSettings(
-        enabled: enabled ?? this.enabled,
-        animated: animated ?? this.animated,
-        storefront: storefront ?? this.storefront,
-        showOverLockScreen: showOverLockScreen ?? this.showOverLockScreen,
-      );
+  ExternalArtworkSettings copyWith({
+    bool? enabled,
+    bool? animated,
+    String? storefront,
+    bool? showOverLockScreen,
+    ExternalArtworkDownloadNetwork? downloadNetwork,
+  }) => ExternalArtworkSettings(
+    enabled: enabled ?? this.enabled,
+    animated: animated ?? this.animated,
+    storefront: storefront ?? this.storefront,
+    showOverLockScreen: showOverLockScreen ?? this.showOverLockScreen,
+    downloadNetwork: downloadNetwork ?? this.downloadNetwork,
+  );
 }
 
 String _deviceStorefront() {
@@ -54,6 +73,7 @@ class ExternalArtworkSettingsNotifier extends Notifier<ExternalArtworkSettings> 
       animated: prefs.getBool('${_prefix}animated') ?? true,
       storefront: prefs.getString('${_prefix}storefront') ?? _deviceStorefront(),
       showOverLockScreen: prefs.getBool('${_prefix}showOverLockScreen') ?? false,
+      downloadNetwork: ExternalArtworkDownloadNetwork.fromName(prefs.getString('${_prefix}downloadNetwork')),
     );
   }
 
@@ -64,6 +84,7 @@ class ExternalArtworkSettingsNotifier extends Notifier<ExternalArtworkSettings> 
     await prefs.setBool('${_prefix}animated', value.animated);
     await prefs.setString('${_prefix}storefront', value.storefront);
     await prefs.setBool('${_prefix}showOverLockScreen', value.showOverLockScreen);
+    await prefs.setString('${_prefix}downloadNetwork', value.downloadNetwork.name);
   }
 }
 

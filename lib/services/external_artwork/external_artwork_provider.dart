@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:finamp/models/jellyfin_models.dart';
 import 'package:finamp/services/finamp_settings_helper.dart';
 import 'package:finamp/services/jellyfin_api_helper.dart';
@@ -65,6 +66,25 @@ Future<LocalAlbum> _loadLocalAlbum(BaseItemDto track, bool online) async {
   );
 }
 
+Future<bool> _isDownloadAllowedByNetwork(ExternalArtworkDownloadNetwork policy) async {
+  if (policy == ExternalArtworkDownloadNetwork.wifiAndCellular) return true;
+  try {
+    final results = await Connectivity().checkConnectivity();
+    if (results.isEmpty || results.every((r) => r == ConnectivityResult.none)) return false;
+    final hasWifiOrWired = results.any(
+      (r) => r == ConnectivityResult.wifi || r == ConnectivityResult.ethernet,
+    );
+    final hasMobile = results.contains(ConnectivityResult.mobile);
+    return switch (policy) {
+      ExternalArtworkDownloadNetwork.wifiOnly => hasWifiOrWired || !hasMobile,
+      ExternalArtworkDownloadNetwork.cellularOnly => hasMobile,
+      ExternalArtworkDownloadNetwork.wifiAndCellular => true,
+    };
+  } catch (_) {
+    return true;
+  }
+}
+
 final externalArtworkProvider = StreamProvider.autoDispose.family<ExternalArtwork?, ExternalArtworkRequest>((
   ref,
   request,
@@ -76,7 +96,9 @@ final externalArtworkProvider = StreamProvider.autoDispose.family<ExternalArtwor
   }
   final storefront = ref.watch(externalArtworkSettingsProvider.select((s) => s.storefront));
   final animated = ref.watch(externalArtworkSettingsProvider.select((s) => s.animated));
-  final online = !ref.watch(finampSettingsProvider.isOffline);
+  final networkPolicy = ref.watch(externalArtworkSettingsProvider.select((s) => s.downloadNetwork));
+  final isOnlineSetting = !ref.watch(finampSettingsProvider.isOffline);
+  final online = isOnlineSetting && await _isDownloadAllowedByNetwork(networkPolicy);
   // "await for" rather than "yield*", which would pass errors straight through
   // the catch below.
   var emitted = false;

@@ -7,6 +7,7 @@ import 'package:finamp/l10n/app_localizations.dart';
 import 'package:finamp/models/finamp_models.dart';
 import 'package:finamp/screens/downloads_location_screen.dart';
 import 'package:finamp/services/downloads_service.dart';
+import 'package:finamp/services/external_artwork/external_artwork_settings.dart';
 import 'package:finamp/services/finamp_settings_helper.dart';
 import 'package:finamp/services/finamp_user_helper.dart';
 import 'package:flutter/material.dart';
@@ -41,6 +42,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
             onTap: () => Navigator.of(context).pushNamed(DownloadsLocationScreen.routeName),
           ),
           if (Platform.isIOS || Platform.isAndroid) const RequireWifiSwitch(),
+          const ExternalArtworkNetworkSelector(),
           const SyncFavoritesSwitch(),
           ListTile(
             // TODO real UI for this
@@ -113,6 +115,39 @@ class RequireWifiSwitch extends ConsumerWidget {
       title: Text(AppLocalizations.of(context)!.requireWifiForDownloads),
       value: ref.watch(finampSettingsProvider.requireWifiForDownloads),
       onChanged: FinampSetters.setRequireWifiForDownloads,
+    );
+  }
+}
+
+class ExternalArtworkNetworkSelector extends ConsumerWidget {
+  const ExternalArtworkNetworkSelector({super.key});
+
+  String _label(ExternalArtworkDownloadNetwork mode) => switch (mode) {
+    ExternalArtworkDownloadNetwork.wifiOnly => 'Wi-Fi only',
+    ExternalArtworkDownloadNetwork.cellularOnly => 'Cellular only',
+    ExternalArtworkDownloadNetwork.wifiAndCellular => 'Wi-Fi & Cellular',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(externalArtworkSettingsProvider);
+    final notifier = ref.read(externalArtworkSettingsProvider.notifier);
+
+    return ListTile(
+      title: const Text('External & animated artwork downloads'),
+      subtitle: const Text('Choose which network connection can download external covers and videos'),
+      trailing: DropdownButton<ExternalArtworkDownloadNetwork>(
+        value: settings.downloadNetwork,
+        items: [
+          for (final mode in ExternalArtworkDownloadNetwork.values)
+            DropdownMenuItem(value: mode, child: Text(_label(mode))),
+        ],
+        onChanged: (mode) {
+          if (mode != null) {
+            notifier.update(settings.copyWith(downloadNetwork: mode));
+          }
+        },
+      ),
     );
   }
 }

@@ -287,6 +287,14 @@ class ExternalArtworkStore {
       // Prefer <= 1440px variants so mobile devices don't download 30-40 MB 4K
       // HEVC loops that load slowly and stutter on hardware decoders.
       final capped = matching.where((v) => v.width <= 1440 && v.height <= 1440).toList();
+      if (Platform.isAndroid) {
+        // On Android, H.264 (avc1) hardware decoders loop fMP4 seamlessly
+        // without the keyframe re-init pause seen on some HEVC decoders.
+        capped.sort((a, b) {
+          if (a.isAvc != b.isAvc) return a.isAvc ? -1 : 1;
+          return b.pixels != a.pixels ? b.pixels - a.pixels : b.bandwidth - a.bandwidth;
+        });
+      }
       final ordered = [...capped, ...matching.where((v) => v.width > 1440 || v.height > 1440)];
       for (final variant in ordered) {
         final parts = await _client.parts(variant);

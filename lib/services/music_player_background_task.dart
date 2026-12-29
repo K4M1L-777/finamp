@@ -656,6 +656,20 @@ class MusicPlayerBackgroundTask extends BaseAudioHandler with SeekHandler, Queue
     return _player.setPitch(pitch);
   }
 
+  static const _audioEffectsChannel = MethodChannel('com.unicornsonlsd.finamp/audio_effects');
+
+  Future<void> setReverb(final int preset) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _audioEffectsChannel.invokeMethod<void>('setReverb', {
+        'sessionId': _player.androidAudioSessionId,
+        'preset': preset,
+      });
+    } catch (e) {
+      _audioServiceBackgroundTaskLogger.warning('Failed to set reverb preset', e);
+    }
+  }
+
   void setVolume(final double volume) async {
     return _volume.setInternalVolume(volume);
   }

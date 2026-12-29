@@ -154,11 +154,24 @@ class FeatureState {
         if (feature == FinampFeatureChipType.codec || feature == FinampFeatureChipType.bitRate) {
           // only add this feature the first time
           if (!features.any((f) => f.type == FinampFeatureChipType.codec)) {
+            final showCodec = configuration.features.contains(FinampFeatureChipType.codec);
+            final showBitrate = configuration.features.contains(FinampFeatureChipType.bitRate) && bitrate != null;
+            final lowerCodec = codec.toLowerCase();
+            final isDolbyAtmos =
+                showCodec &&
+                (lowerCodec == 'eac3' ||
+                    lowerCodec == 'ec-3' ||
+                    lowerCodec == 'ac3' ||
+                    lowerCodec.contains('atmos') ||
+                    (audioStream?.profile?.toLowerCase().contains('atmos') ?? false));
+            final bitrateText = showBitrate ? AppLocalizations.of(context)!.kiloBitsPerSecondLabel(bitrate! ~/ 1000) : '';
             features.add(
               FeatureProperties(
                 type: feature,
-                text:
-                    "${configuration.features.contains(FinampFeatureChipType.codec) ? codec.toUpperCase() : ""}${configuration.features.contains(FinampFeatureChipType.codec) && configuration.features.contains(FinampFeatureChipType.bitRate) && bitrate != null ? " @ " : ""}${configuration.features.contains(FinampFeatureChipType.bitRate) && bitrate != null ? AppLocalizations.of(context)!.kiloBitsPerSecondLabel(bitrate! ~/ 1000) : ""}",
+                isDolbyAtmos: isDolbyAtmos,
+                text: isDolbyAtmos
+                    ? (showBitrate ? 'Dolby Atmos • $bitrateText' : 'Dolby Atmos')
+                    : "${showCodec ? codec.toUpperCase() : ""}${showCodec && showBitrate ? " @ " : ""}$bitrateText",
               ),
             );
           }
@@ -200,10 +213,11 @@ class FeatureState {
 }
 
 class FeatureProperties {
-  const FeatureProperties({required this.text, this.type});
+  const FeatureProperties({required this.text, this.type, this.isDolbyAtmos = false});
 
   final String text;
   final FinampFeatureChipType? type;
+  final bool isDolbyAtmos;
 }
 
 class FeatureChips extends ConsumerWidget {
@@ -306,6 +320,30 @@ class _FeatureContent extends StatelessWidget {
           offset: const Offset(0, -1.25),
           child: Icon(TablerIcons.explicit, size: 11 + 3, semanticLabel: AppLocalizations.of(context)!.explicit),
         ),
+        _ when feature.isDolbyAtmos => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CustomPaint(
+              size: const Size(15, 10),
+              painter: _DolbyLogoPainter(
+                color: color ?? Theme.of(context).textTheme.displaySmall?.color ?? Colors.white,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                feature.text,
+                style: Theme.of(context).textTheme.displaySmall!.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         _ => Text(
           feature.text,
           style: Theme.of(context).textTheme.displaySmall!.copyWith(
@@ -319,4 +357,40 @@ class _FeatureContent extends StatelessWidget {
       },
     );
   }
+}
+
+/// Draws the Dolby double-D emblem matching the Dolby Atmos watermark.
+class _DolbyLogoPainter extends CustomPainter {
+  const _DolbyLogoPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    final h = size.height;
+    final w = size.width;
+    final halfW = (w - 1.5) / 2;
+
+    // Left D (flat left edge, rounded right edge)
+    final left = RRect.fromRectAndCorners(
+      Rect.fromLTWH(0, 0, halfW, h),
+      topRight: Radius.circular(h / 2),
+      bottomRight: Radius.circular(h / 2),
+    );
+    canvas.drawRRect(left, paint);
+
+    // Right D (rounded left edge, flat right edge)
+    final right = RRect.fromRectAndCorners(
+      Rect.fromLTWH(halfW + 1.5, 0, halfW, h),
+      topLeft: Radius.circular(h / 2),
+      bottomLeft: Radius.circular(h / 2),
+    );
+    canvas.drawRRect(right, paint);
+  }
+
+  @override
+  bool shouldRepaint(_DolbyLogoPainter oldDelegate) => oldDelegate.color != color;
 }

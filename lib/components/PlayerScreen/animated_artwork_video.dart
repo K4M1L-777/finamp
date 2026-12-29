@@ -35,6 +35,7 @@ class AnimatedArtworkVideo extends ConsumerStatefulWidget {
 
 class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> with WidgetsBindingObserver {
   VideoPlayerController? _controller;
+  Timer? _resumeTimer;
   bool _visible = true;
   bool _resumed = true;
 
@@ -86,15 +87,35 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
       _log.warning('Animated artwork playback error: ${controller.value.errorDescription}');
       return;
     }
-    if (_visible && _resumed && controller.value.isInitialized && !controller.value.isPlaying && !controller.value.isBuffering) {
-      unawaited(controller.play());
+    final shouldPlay = _visible && _resumed && controller.value.isInitialized;
+    if (!shouldPlay || controller.value.isPlaying || controller.value.isBuffering) {
+      _resumeTimer?.cancel();
+      _resumeTimer = null;
+      return;
     }
+    // Wait briefly so native ExoPlayer looping (REPEAT_MODE_ONE) can wrap
+    // around cleanly without being interrupted by an extra play() call.
+    _resumeTimer ??= Timer(const Duration(milliseconds: 250), () {
+      _resumeTimer = null;
+      final current = _controller;
+      if (!mounted || current == null) return;
+      if (_visible && _resumed && current.value.isInitialized && !current.value.isPlaying && !current.value.isBuffering) {
+        unawaited(current.play());
+      }
+    });
   }
 
   void _updatePlayback() {
     final controller = _controller;
-    if (controller == null) return;
-    unawaited(_visible && _resumed ? controller.play() : controller.pause());
+    if (controller == null || !controller.value.isInitialized) return;
+    final shouldPlay = _visible && _resumed;
+    if (shouldPlay && !controller.value.isPlaying) {
+      unawaited(controller.play());
+    } else if (!shouldPlay && controller.value.isPlaying) {
+      _resumeTimer?.cancel();
+      _resumeTimer = null;
+      unawaited(controller.pause());
+    }
   }
 
   @override
@@ -115,6 +136,8 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _resumeTimer?.cancel();
+    _resumeTimer = null;
     final controller = _controller;
     _controller = null;
     controller?.removeListener(_onControllerUpdate);
@@ -140,7 +163,11 @@ class _AnimatedArtworkVideoState extends ConsumerState<AnimatedArtworkVideo> wit
 
         final video = FittedBox(
           fit: BoxFit.cover,
-          child: SizedBox(width: videoSize.width, height: videoSize.height, child: VideoPlayer(controller)),
+          child: SizedBox(
+            width: videoSize.width,
+            height: videoSize.height,
+            child: RepaintBoundary(child: VideoPlayer(controller)),
+          ),
         );
 
         if (!widget.adaptive) {

@@ -3967,5 +3967,6 @@
   "appleMusicStorefront": "Apple Music country code",
   "externalArtworkCurrentMatch": "Matched release for the current album",
   "externalArtworkNoMatch": "No match",
-  "externalArtworkClearCache": "Delete downloaded artworks"
+  "externalArtworkClearCache": "Delete downloaded artworks",
+  "externalArtworkManage": "Manage"
 }

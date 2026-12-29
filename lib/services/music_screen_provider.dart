@@ -313,7 +313,12 @@ Future<List<BaseItemDto>?> loadHomeSectionItems(
   }
 
   final result = await _fetchMusicScreenPageOnline(ref, request: request, startIndex: startIndex, limit: limit);
-  return result.items;
+  final items = result.items;
+  if (items != null &&
+      (request.tab == ContentType.albumArtists || request.tab == ContentType.performingArtists)) {
+    return deduplicateMultiArtists(items);
+  }
+  return items;
 }
 
 /// Total item count for [request], ignoring pagination. CarPlay uses this to
@@ -534,7 +539,53 @@ Future<List<BaseItemDto>?> _buildHomeSectionItemsOffline({
     items = items.where((item) => index.matches(item, request.tab, selectedCodec)).toList();
   }
 
+  if (items.isNotEmpty &&
+      (request.tab == ContentType.albumArtists || request.tab == ContentType.performingArtists)) {
+    items = deduplicateMultiArtists(items);
+  }
+
   return items;
+}
+
+final _alwaysMultiArtistSep = RegExp(r'\s*(?:,|;|\bfeat\.?\s|\bft\.?\s|\bfeaturing\s)\s*', caseSensitive: false);
+final _ambiguousMultiArtistSep = RegExp(r'\s*(?:&|/|\+|\bx\b)\s*', caseSensitive: false);
+
+/// Removes combined multi-artist entries (e.g. "Kanye West & Ye",
+/// "Kanye West, Ty Dolla $ign") and duplicate artist names while preserving
+/// real bands whose own name contains a conjunction (e.g. "Kuba i Kuba").
+List<BaseItemDto> deduplicateMultiArtists(List<BaseItemDto> items) {
+  final standaloneNames = <String>{
+    for (final item in items)
+      if ((item.name ?? '').trim().isNotEmpty &&
+          !_alwaysMultiArtistSep.hasMatch(item.name!) &&
+          !_ambiguousMultiArtistSep.hasMatch(item.name!))
+        item.name!.trim().toLowerCase(),
+  };
+
+  final seen = <String>{};
+  final result = <BaseItemDto>[];
+  for (final item in items) {
+    final raw = (item.name ?? '').trim();
+    final lower = raw.toLowerCase();
+    if (lower.isEmpty) {
+      result.add(item);
+      continue;
+    }
+    if (_alwaysMultiArtistSep.hasMatch(raw)) {
+      final parts = raw.split(_alwaysMultiArtistSep).map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+      if (parts.length >= 2) continue;
+    }
+    if (_ambiguousMultiArtistSep.hasMatch(raw)) {
+      final parts = raw.split(_ambiguousMultiArtistSep).map((p) => p.trim().toLowerCase()).where((p) => p.isNotEmpty).toList();
+      if (parts.length >= 2 && parts.any(standaloneNames.contains)) {
+        continue;
+      }
+    }
+    if (seen.add(lower)) {
+      result.add(item);
+    }
+  }
+  return result;
 }
 
 /// Buckets [item] to "A".."Z" or "#" by the first character of its

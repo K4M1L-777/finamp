@@ -3755,5 +3755,6 @@
   "appleMusicStorefront": "Kod kraju Apple Music",
   "externalArtworkCurrentMatch": "Dopasowane wydanie bieżącego albumu",
   "externalArtworkNoMatch": "Brak dopasowania",
-  "externalArtworkClearCache": "Usuń pobrane okładki"
+  "externalArtworkClearCache": "Usuń pobrane okładki",
+  "externalArtworkManage": "Zarządzaj"
 }

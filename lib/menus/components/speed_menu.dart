@@ -303,6 +303,64 @@ class _SpeedMenuState extends State<SpeedMenu> {
                   ],
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
+                child: Row(
+                  children: [
+                    Text('Pitch', style: Theme.of(context).textTheme.bodyMedium),
+                    Expanded(
+                      child: Slider(
+                        min: 0.5,
+                        max: 1.5,
+                        divisions: 20,
+                        value: _queueService.playbackPitch.clamp(0.5, 1.5),
+                        label: '${_queueService.playbackPitch.toStringAsFixed(2)}x',
+                        onChanged: ref.watch(finampSettingsProvider.syncPlaybackSpeedAndPitch)
+                            ? null
+                            : (value) => savePitch(value),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: ref.watch(finampSettingsProvider.syncPlaybackSpeedAndPitch)
+                          ? null
+                          : () => savePitch(1.0),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: Text('${_queueService.playbackPitch.toStringAsFixed(2)}x'),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 4.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Reverb', style: Theme.of(context).textTheme.bodyMedium),
+                    DropdownButton<int>(
+                      value: _queueService.reverbPreset,
+                      isDense: true,
+                      items: const [
+                        DropdownMenuItem(value: 0, child: Text('Off')),
+                        DropdownMenuItem(value: 1, child: Text('Small Room')),
+                        DropdownMenuItem(value: 2, child: Text('Medium Room')),
+                        DropdownMenuItem(value: 3, child: Text('Large Room')),
+                        DropdownMenuItem(value: 4, child: Text('Medium Hall')),
+                        DropdownMenuItem(value: 5, child: Text('Large Hall')),
+                        DropdownMenuItem(value: 6, child: Text('Plate')),
+                      ],
+                      onChanged: (preset) {
+                        if (preset == null) return;
+                        setState(() {
+                          _queueService.reverbPreset = preset;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
             ],
           );
         },
