@@ -145,7 +145,7 @@ class _TrackMenuState extends ConsumerState<TrackMenu> with TickerProviderStateM
 
   // Define heights for each submenu state
   double closedHeight = 0;
-  double speedMenuHeight = 250;
+  double speedMenuHeight = 264;
   late double sleepTimerMenuHeight;
 
   Track get playableItem => Track(widget.item, source: widget.source ?? QueueItemSource.fromBaseItem(widget.item));

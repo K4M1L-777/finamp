@@ -296,7 +296,7 @@ class _SpeedMenuState extends State<SpeedMenu> {
                                   child: Text(
                                     AppLocalizations.of(context)!.syncPlaybackSpeedAndPitchLabel,
                                     style: Theme.of(context).textTheme.bodyMedium,
-                                    overflow: TextOverflow.ellipsis,
+                                    softWrap: true,
                                   ),
                                 ),
                                 Checkbox.adaptive(
