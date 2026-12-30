@@ -293,23 +293,17 @@ Future<List<BaseItemDto>?> loadHomeSectionItems(
 
     // Fetch matching pages from the server and filter by the codec index so
     // sorting, search, genre, and favorite filters all stay consistent.
-    final filtered = <BaseItemDto>[];
-    const pageSize = 500;
-    var offset = 0;
-    while (true) {
-      final page = await _fetchMusicScreenPageOnline(ref, request: request, startIndex: offset, limit: pageSize);
-      final pageItems = page.items ?? const [];
-      for (final item in pageItems) {
-        if (matchingIds.contains(item.id.raw)) {
-          filtered.add(item);
-        }
-      }
-      if (pageItems.length < pageSize || filtered.length >= startIndex + limit) {
-        break;
-      }
-      offset += pageSize;
-    }
-    return filtered.skip(startIndex).take(limit).toList();
+    final libraryId = ref.watch(FinampUserHelper.finampCurrentUserProvider.select((u) => u?.currentView?.id.raw));
+    final scan = ref.watch(codecScanProvider((request, selectedCodec, libraryId)));
+    return scan.page(
+      startIndex: startIndex,
+      limit: limit,
+      matchingIds: matchingIds,
+      fetch: (offset, pageSize) async {
+        final page = await _fetchMusicScreenPageOnline(ref, request: request, startIndex: offset, limit: pageSize);
+        return page.items ?? const [];
+      },
+    );
   }
 
   final result = await _fetchMusicScreenPageOnline(ref, request: request, startIndex: startIndex, limit: limit);

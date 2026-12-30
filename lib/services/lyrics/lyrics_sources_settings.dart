@@ -42,6 +42,7 @@ class LyricsSourcesSettings {
     this.spicyLyricsApiKey = '',
     this.geniusApiKey = '',
     this.appleMusicStyle = false,
+    this.downloadLyricsWithMedia = true,
   });
 
   static const List<LyricsSourceConfig> defaultSources = [
@@ -55,17 +56,20 @@ class LyricsSourcesSettings {
   final String spicyLyricsApiKey;
   final String geniusApiKey;
   final bool appleMusicStyle;
+  final bool downloadLyricsWithMedia;
 
   LyricsSourcesSettings copyWith({
     List<LyricsSourceConfig>? sources,
     String? spicyLyricsApiKey,
     String? geniusApiKey,
     bool? appleMusicStyle,
+    bool? downloadLyricsWithMedia,
   }) => LyricsSourcesSettings(
     sources: sources ?? this.sources,
     spicyLyricsApiKey: spicyLyricsApiKey ?? this.spicyLyricsApiKey,
     geniusApiKey: geniusApiKey ?? this.geniusApiKey,
     appleMusicStyle: appleMusicStyle ?? this.appleMusicStyle,
+    downloadLyricsWithMedia: downloadLyricsWithMedia ?? this.downloadLyricsWithMedia,
   );
 }
 
@@ -101,6 +105,7 @@ class LyricsSourcesSettingsNotifier extends Notifier<LyricsSourcesSettings> {
       spicyLyricsApiKey: prefs.getString('${_prefix}spicyLyricsApiKey') ?? '',
       geniusApiKey: prefs.getString('${_prefix}geniusApiKey') ?? '',
       appleMusicStyle: prefs.getBool('${_prefix}appleMusicStyle') ?? false,
+      downloadLyricsWithMedia: prefs.getBool('${_prefix}downloadLyricsWithMedia') ?? true,
     );
   }
 
@@ -111,6 +116,7 @@ class LyricsSourcesSettingsNotifier extends Notifier<LyricsSourcesSettings> {
     await prefs.setString('${_prefix}spicyLyricsApiKey', value.spicyLyricsApiKey.trim());
     await prefs.setString('${_prefix}geniusApiKey', value.geniusApiKey.trim());
     await prefs.setBool('${_prefix}appleMusicStyle', value.appleMusicStyle);
+    await prefs.setBool('${_prefix}downloadLyricsWithMedia', value.downloadLyricsWithMedia);
   }
 
   Future<void> reset() => update(const LyricsSourcesSettings());

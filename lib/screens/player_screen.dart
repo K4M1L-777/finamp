@@ -196,13 +196,10 @@ class _PlayerScreenContent extends ConsumerWidget {
     }
     toolbarHeight = toolbarHeight + textScaler.heightAdjustment(14) + maxToolbarLines * textScaler.heightAdjustment(16);
 
-    final metadata = ref.watch(currentTrackMetadataProvider).unwrapPrevious();
+    final lyrics = ref.watch(currentTrackLyricsProvider).unwrapPrevious();
 
-    final isLyricsLoading = metadata.isLoading || metadata.isRefreshing;
-    final isLyricsAvailable =
-        (metadata.valueOrNull?.hasLyrics ?? false) &&
-        (metadata.valueOrNull?.lyrics != null || metadata.isLoading) &&
-        !metadata.hasError;
+    final isLyricsLoading = lyrics.isLoading;
+    final isLyricsAvailable = lyrics.valueOrNull != null && !lyrics.hasError;
 
     return SimpleGestureDetector(
       onVerticalSwipe: (direction) {

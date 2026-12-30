@@ -289,24 +289,26 @@ class _LyricsViewState extends ConsumerState<LyricsView> with WidgetsBindingObse
   Widget build(BuildContext context) {
     //!!! use unwrapPrevious() to prevent getting previous values. If we don't have the lyrics for the current track yet, we want to show the loading state, and not the lyrics for the previous track
     final metadata = ref.watch(currentTrackMetadataProvider).unwrapPrevious();
-    lyrics = metadata.valueOrNull?.lyrics?.lyrics;
+    final lyricsState = ref.watch(currentTrackLyricsProvider).unwrapPrevious();
+    lyrics = lyricsState.valueOrNull?.lyrics;
     if (!_isSynchronizedLyrics) {
       currentLineNotifier.value = null;
     }
 
-    if ((metadata.isLoading && !metadata.hasValue) || metadata.isRefreshing) {
+    if ((metadata.isLoading && !metadata.hasValue) || metadata.isRefreshing || lyricsState.isLoading) {
       return _getEmptyState(
         message: AppLocalizations.of(context)!.lyricsEmptyStateLoading,
         icon: TablerIcons.microphone_2,
       );
     } else if (!metadata.hasValue ||
         metadata.value == null ||
-        metadata.value!.hasLyrics && metadata.value!.lyrics == null && !metadata.isLoading) {
+        lyricsState.hasError ||
+        metadata.value!.hasLyrics && lyricsState.valueOrNull == null) {
       return _getEmptyState(
         message: AppLocalizations.of(context)!.lyricsEmptyStateFailed,
         icon: TablerIcons.microphone_2_off,
       );
-    } else if (!metadata.value!.hasLyrics) {
+    } else if (lyricsState.valueOrNull == null) {
       return _getEmptyState(
         message: AppLocalizations.of(context)!.lyricsEmptyStateNoLyrics,
         icon: TablerIcons.microphone_2_off,

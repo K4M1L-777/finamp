@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:finamp/models/jellyfin_models.dart';
 import 'package:finamp/services/external_artwork/album_matching.dart';
+import 'package:finamp/services/jellyfin_api_helper.dart';
+import 'package:finamp/services/lyrics/lyrics_sources_settings.dart';
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 
@@ -17,6 +19,47 @@ class ExternalLyricsService {
     'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   };
+
+  Future<LyricDto?> fetchOrderedLyrics({
+    required BaseItemDto item,
+    required LyricsSourcesSettings settings,
+    required JellyfinApiHelper jellyfinApiHelper,
+    required bool hasEmbeddedOrServerLyrics,
+    int? durationSeconds,
+  }) async {
+    final trackTitle = item.name ?? '';
+    final trackArtist = item.artists?.firstOrNull ?? item.albumArtist ?? '';
+
+    for (final source in settings.sources) {
+      if (!source.enabled) continue;
+      LyricDto? found;
+      switch (source.type) {
+        case LyricsSourceType.imported:
+          if (hasEmbeddedOrServerLyrics) {
+            try {
+              found = await jellyfinApiHelper.getLyrics(itemId: item.id);
+            } catch (e) {
+              _log.warning("Failed to fetch Jellyfin lyrics for '${item.name}' (${item.id})", e);
+            }
+          }
+        case LyricsSourceType.biniLyrics:
+          found = await fetchBiniLyrics(title: trackTitle, artist: trackArtist, durationSeconds: durationSeconds);
+        case LyricsSourceType.spicyLyrics:
+          found = await fetchSpicyLyrics(
+            title: trackTitle,
+            artist: trackArtist,
+            apiKey: settings.spicyLyricsApiKey,
+            durationSeconds: durationSeconds,
+          );
+        case LyricsSourceType.genius:
+          found = await fetchGeniusLyrics(title: trackTitle, artist: trackArtist, apiKey: settings.geniusApiKey);
+      }
+      if (found != null && (found.lyrics?.isNotEmpty ?? false)) {
+        return found;
+      }
+    }
+    return null;
+  }
 
   Future<String?> _get(Uri uri, {Map<String, String>? extraHeaders}) async {
     final response = await _http.get(uri, headers: {..._headers, ...?extraHeaders}).timeout(_timeout);

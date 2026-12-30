@@ -819,12 +819,39 @@ class _SortAndFilterEmbeddedMenuState extends ConsumerState<SortAndFilterEmbedde
   }
 }
 
-class _CodecFilterSelector extends ConsumerWidget {
+class _CodecFilterSelector extends ConsumerStatefulWidget {
   const _CodecFilterSelector();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CodecFilterSelector> createState() => _CodecFilterSelectorState();
+}
+
+class _CodecFilterSelectorState extends ConsumerState<_CodecFilterSelector> {
+  bool _requested = false;
+
+  @override
+  Widget build(BuildContext context) {
     final selectedCodec = ref.watch(selectedCodecFilterProvider);
+    // Building the index downloads every track of the library, so only do it
+    // once the codec filter is actually wanted.
+    if (!_requested && selectedCodec == null && !ref.exists(libraryCodecIndexProvider)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4.0,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4.0),
+            child: Text('Codec', style: Theme.of(context).textTheme.bodyMedium),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => setState(() => _requested = true),
+            icon: const Icon(TablerIcons.file_music),
+            label: const Text('All'),
+          ),
+        ],
+      );
+    }
     final indexAsync = ref.watch(libraryCodecIndexProvider);
     final codecs = indexAsync.valueOrNull?.availableCodecs ?? const <String>[];
     final options = <String?>[

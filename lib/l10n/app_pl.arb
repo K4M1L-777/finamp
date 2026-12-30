@@ -3761,5 +3761,7 @@
   "externalArtworkDownloadNetworkSubtitle": "Wybierz, przez jakie połączenie sieciowe pobierać zewnętrzne okładki i animacje",
   "networkWifiOnly": "Tylko Wi-Fi",
   "networkCellularOnly": "Tylko dane komórkowe",
-  "networkWifiAndCellular": "Wi-Fi i dane komórkowe"
+  "networkWifiAndCellular": "Wi-Fi i dane komórkowe",
+  "downloadDialogDownloadLyricsTitle": "Pobierz teksty piosenek (jeśli dostępne)",
+  "downloadDialogNoLyricsSources": "Brak włączonych źródeł tekstów"
 }

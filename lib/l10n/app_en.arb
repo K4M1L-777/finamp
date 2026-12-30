@@ -3973,5 +3973,7 @@
   "externalArtworkDownloadNetworkSubtitle": "Choose which network connection can download external covers and videos",
   "networkWifiOnly": "Wi-Fi only",
   "networkCellularOnly": "Cellular only",
-  "networkWifiAndCellular": "Wi-Fi & Cellular"
+  "networkWifiAndCellular": "Wi-Fi & Cellular",
+  "downloadDialogDownloadLyricsTitle": "Download lyrics (if available)",
+  "downloadDialogNoLyricsSources": "No lyrics sources enabled"
 }

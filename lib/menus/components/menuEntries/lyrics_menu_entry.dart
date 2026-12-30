@@ -11,12 +11,9 @@ class LyricsMenuEntry extends ConsumerWidget implements HideableMenuEntry {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final metadata = ref.watch(currentTrackMetadataProvider).unwrapPrevious();
-    final isLoading = metadata.isLoading || metadata.isRefreshing;
-    final isAvailable =
-        (metadata.valueOrNull?.hasLyrics ?? false) &&
-        (metadata.valueOrNull?.lyrics != null || metadata.isLoading) &&
-        !metadata.hasError;
+    final lyrics = ref.watch(currentTrackLyricsProvider).unwrapPrevious();
+    final isLoading = lyrics.isLoading;
+    final isAvailable = lyrics.valueOrNull != null && !lyrics.hasError;
 
     return MenuEntry(
       icon: !isLoading && !isAvailable ? TablerIcons.microphone_2_off : TablerIcons.microphone_2,

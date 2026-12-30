@@ -9,11 +9,8 @@ import '../models/jellyfin_models.dart';
 import 'downloads_service.dart';
 import 'finamp_settings_helper.dart';
 import 'jellyfin_api_helper.dart';
-import 'lyrics/external_lyrics_service.dart';
-import 'lyrics/lyrics_sources_settings.dart';
 
 final metadataProviderLogger = Logger("MetadataProvider");
-final _externalLyricsService = ExternalLyricsService();
 
 /// A storage container for metadata about a track.  The codec information will reflect
 /// the downloaded file if appropriate, even for transcoded downloads.  Online
@@ -25,7 +22,6 @@ class MetadataProvider {
 
   final PlaybackInfoResponse playbackInfo;
   final BaseItemDto item;
-  LyricDto? lyrics;
   bool isDownloaded;
   bool qualifiesForPlaybackSpeedControl;
   double? albumNormalizationGain;
@@ -34,7 +30,6 @@ class MetadataProvider {
   MetadataProvider({
     required this.item,
     required this.playbackInfo,
-    this.lyrics,
     this.isDownloaded = false,
     this.qualifiesForPlaybackSpeedControl = false,
     this.albumNormalizationGain,
@@ -43,7 +38,8 @@ class MetadataProvider {
 
   MediaSourceInfo get mediaSourceInfo => playbackInfo.mediaSources!.first;
 
-  bool get hasLyrics => lyrics != null || mediaSourceInfo.mediaStreams.any((e) => e.type == "Lyric");
+  /// Whether the server has lyrics. External ones come from `lyricsProvider`.
+  bool get hasLyrics => mediaSourceInfo.mediaStreams.any((e) => e.type == "Lyric");
 }
 
 final AutoDisposeFutureProviderFamily<MetadataProvider?, BaseItemDto> metadataProvider = FutureProvider.autoDispose
@@ -228,70 +224,7 @@ final AutoDisposeFutureProviderFamily<MetadataProvider?, BaseItemDto> metadataPr
         metadata.qualifiesForPlaybackSpeedControl = true;
       }
 
-      final lyricsSettings = ref.watch(lyricsSourcesSettingsProvider);
-      final isOffline = ref.watch(finampSettingsProvider.isOffline);
-      final hasEmbeddedOrServerLyrics = metadata.mediaSourceInfo.mediaStreams.any((e) => e.type == "Lyric");
-      final trackTitle = item.name ?? '';
-      final trackArtist = item.artists?.firstOrNull ?? item.albumArtist ?? '';
-      final durationSeconds = metadata.mediaSourceInfo.runTimeTicks != null
-          ? metadata.mediaSourceInfo.runTimeTicks! ~/ 10000000
-          : null;
-
-      for (final source in lyricsSettings.sources) {
-        if (!source.enabled) continue;
-        LyricDto? found;
-        switch (source.type) {
-          case LyricsSourceType.imported:
-            if (isOffline) {
-              if (hasEmbeddedOrServerLyrics) {
-                final downloadedLyrics = await downloadsService.getLyricsDownload(baseItem: item);
-                found = downloadedLyrics?.lyricDto;
-              }
-            } else if (hasEmbeddedOrServerLyrics) {
-              try {
-                found = await jellyfinApiHelper.getLyrics(itemId: item.id);
-              } catch (e) {
-                metadataProviderLogger.warning(
-                  "Failed to fetch lyrics for '${item.name}' (${item.id}). Metadata might be stale",
-                  e,
-                );
-              }
-            }
-          case LyricsSourceType.biniLyrics:
-            if (!isOffline) {
-              found = await _externalLyricsService.fetchBiniLyrics(
-                title: trackTitle,
-                artist: trackArtist,
-                durationSeconds: durationSeconds,
-              );
-            }
-          case LyricsSourceType.spicyLyrics:
-            if (!isOffline) {
-              found = await _externalLyricsService.fetchSpicyLyrics(
-                title: trackTitle,
-                artist: trackArtist,
-                apiKey: lyricsSettings.spicyLyricsApiKey,
-                durationSeconds: durationSeconds,
-              );
-            }
-          case LyricsSourceType.genius:
-            if (!isOffline) {
-              found = await _externalLyricsService.fetchGeniusLyrics(
-                title: trackTitle,
-                artist: trackArtist,
-                apiKey: lyricsSettings.geniusApiKey,
-              );
-            }
-        }
-        if (found != null && (found.lyrics?.isNotEmpty ?? false)) {
-          metadata.lyrics = found;
-          break;
-        }
-      }
-
-      metadataProviderLogger.fine(
-        "Fetched metadata for '${item.name}' (${item.id}): ${metadata.lyrics} ${metadata.hasLyrics}",
-      );
+      metadataProviderLogger.fine("Fetched metadata for '${item.name}' (${item.id}): ${metadata.hasLyrics}");
 
       return metadata;
     });

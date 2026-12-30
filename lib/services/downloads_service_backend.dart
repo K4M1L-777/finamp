@@ -9,6 +9,7 @@ import 'package:collection/collection.dart';
 import 'package:finamp/components/global_snackbar.dart';
 import 'package:finamp/services/downloads_service.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_it/get_it.dart';
 import 'package:isar/isar.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -22,6 +23,8 @@ import '../screens/downloads_screen.dart';
 import 'finamp_settings_helper.dart';
 import 'finamp_user_helper.dart';
 import 'jellyfin_api_helper.dart';
+import 'lyrics/external_lyrics_service.dart';
+import 'lyrics/lyrics_sources_settings.dart';
 
 part 'downloads_service_backend.g.dart';
 
@@ -1629,25 +1632,24 @@ class DownloadsSyncService {
     (subDirectory, baseFilename) = _getTrackDownloadPath(downloadItem);
     String fileName = "$baseFilename$extension";
 
-    // fetch lyrics if track has lyrics
+    // fetch lyrics according to ordered lyrics sources if enabled
     LyricDto? lyrics;
-    if (mediaStreams?.any((element) => element.type == "Lyric") ?? false) {
+    final lyricsSettings = GetIt.instance<ProviderContainer>().read(lyricsSourcesSettingsProvider);
+    final hasEmbeddedOrServerLyrics = mediaStreams?.any((element) => element.type == "Lyric") ?? false;
+    if (lyricsSettings.downloadLyricsWithMedia) {
       _syncLogger.finer("Fetching lyrics for ${item.name}");
       try {
-        lyrics = await _jellyfinApiData.getLyrics(itemId: item.id);
-        _syncLogger.finer("Fetched lyrics for ${item.name}");
+        final durationSeconds = item.runTimeTicks != null ? item.runTimeTicks! ~/ 10000000 : null;
+        lyrics = await ExternalLyricsService().fetchOrderedLyrics(
+          item: item,
+          settings: lyricsSettings,
+          jellyfinApiHelper: _jellyfinApiData,
+          hasEmbeddedOrServerLyrics: hasEmbeddedOrServerLyrics,
+          durationSeconds: durationSeconds,
+        );
       } catch (e) {
-        _syncLogger.warning("Failed to fetch lyrics for ${item.name}.");
-        //!!! don't fail download if local metadata is outdated and server has no lyrics
-        if (e is Response && e.statusCode == 404) {
-          _syncLogger.finer("No lyrics for ${item.name}");
-        } else {
-          _syncLogger.warning("Failed to fetch lyrics for ${item.name}.");
-          rethrow;
-        }
+        _syncLogger.warning("Failed to fetch lyrics for ${item.name}.", e);
       }
-    } else {
-      _syncLogger.finer("No lyrics for ${item.name}");
     }
 
     _isar.writeTxnSync(() {

@@ -118,3 +118,43 @@ final libraryCodecIndexProvider = FutureProvider<LibraryCodecIndex>((ref) async 
     artistIdsByCodec: artistIdsByCodec,
   );
 });
+
+/// Server pages filtered by codec so far, so that loading the next page does
+/// not start again from the beginning of the library.
+class CodecScan {
+  static const _pageSize = 500;
+
+  final List<BaseItemDto> _matches = [];
+  int _offset = 0;
+  bool _done = false;
+  Future<void> _queue = Future<void>.value();
+
+  /// Requests run one after another. Asking for the first page starts over, so
+  /// that reloading the list shows new data.
+  Future<List<BaseItemDto>> page({
+    required int startIndex,
+    required int limit,
+    required Set<String> matchingIds,
+    required Future<List<BaseItemDto>> Function(int offset, int pageSize) fetch,
+  }) {
+    final result = _queue.then((_) async {
+      if (startIndex == 0) {
+        _matches.clear();
+        _offset = 0;
+        _done = false;
+      }
+      while (!_done && _matches.length < startIndex + limit) {
+        final items = await fetch(_offset, _pageSize);
+        _matches.addAll(items.where((item) => matchingIds.contains(item.id.raw)));
+        _offset += items.length;
+        _done = items.length < _pageSize;
+      }
+      return _matches.skip(startIndex).take(limit).toList();
+    });
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+}
+
+/// Keyed by the request, the codec and the current library.
+final codecScanProvider = Provider.autoDispose.family<CodecScan, (Object, String, String?)>((_, _) => CodecScan());

@@ -14,6 +14,7 @@ import '../../services/downloads_service.dart';
 import '../../services/finamp_settings_helper.dart';
 import '../../services/finamp_user_helper.dart';
 import '../../services/jellyfin_api_helper.dart';
+import '../../services/lyrics/lyrics_sources_settings.dart';
 import '../global_snackbar.dart';
 
 class DownloadDialog extends ConsumerStatefulWidget {
@@ -125,6 +126,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
   DownloadLocation? selectedDownloadLocation;
   late bool transcode =
       FinampSettingsHelper.finampSettings.shouldTranscodeDownloads == TranscodeDownloadsSetting.always;
+  late bool downloadLyrics = ref.read(lyricsSourcesSettingsProvider).downloadLyricsWithMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -274,6 +276,39 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
               contentPadding: EdgeInsets.zero,
             ),
 
+          if (widget.item.finampCollection?.type.hasAudio ?? true)
+            Builder(
+              builder: (context) {
+                final enabledSources = ref
+                    .watch(lyricsSourcesSettingsProvider)
+                    .sources
+                    .where((s) => s.enabled)
+                    .map(
+                      (s) => switch (s.type) {
+                        LyricsSourceType.imported => 'Imported',
+                        LyricsSourceType.spicyLyrics => 'Spicy Lyrics',
+                        LyricsSourceType.biniLyrics => 'BiniLyrics',
+                        LyricsSourceType.genius => 'Genius',
+                      },
+                    )
+                    .toList();
+                return CheckboxListTile(
+                  title: Text(l10n.downloadDialogDownloadLyricsTitle),
+                  subtitle: Text(
+                    enabledSources.isEmpty ? l10n.downloadDialogNoLyricsSources : enabledSources.join(' → '),
+                  ),
+                  value: downloadLyrics && enabledSources.isNotEmpty,
+                  visualDensity: VisualDensity.compact,
+                  onChanged: enabledSources.isEmpty
+                      ? null
+                      : (value) => setState(() {
+                          downloadLyrics = value ?? false;
+                        }),
+                  contentPadding: EdgeInsets.zero,
+                );
+              },
+            ),
+
           if ((widget.trackCount ?? 0) >= FinampSettingsHelper.finampSettings.downloadSizeWarningCutoff)
             Center(
               child: Text(
@@ -309,6 +344,10 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
 
                   // We've selected to download, so lets set this as the default for next time
                   FinampSetters.setLastUsedDownloadLocationId(profile.downloadLocationId);
+                  final lyricsSettings = ref.read(lyricsSourcesSettingsProvider);
+                  await ref
+                      .read(lyricsSourcesSettingsProvider.notifier)
+                      .update(lyricsSettings.copyWith(downloadLyricsWithMedia: downloadLyrics));
                   await downloadsService
                       .addDownload(stub: widget.item, viewId: widget.viewId, transcodeProfile: profile)
                       .onError((error, stackTrace) => GlobalSnackbar.error(error));

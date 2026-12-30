@@ -29,9 +29,11 @@ class IconAndText extends StatelessWidget {
           ),
           const Padding(padding: EdgeInsets.symmetric(horizontal: 2)),
           // RichText blocks theming.  Text.rich does not.
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Text.rich(textSpan, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Text.rich(textSpan, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ),
         ],
       ),
